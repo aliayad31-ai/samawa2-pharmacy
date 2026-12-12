@@ -78,3 +78,20 @@ table.t td.tot{font-weight:bold;background:var(--g2)!important}
 .nonebox{background:var(--g2);color:var(--g);border-radius:12px;padding:14px;text-align:center;font-weight:700;margin-bottom:10px}
 .exp2{display:flex;gap:8px}.exp2 select{flex:1}
 .tab.none{border-color:var(--g)}
+html,body{transition:background .25s}
+.tab.on{background:var(--sc,var(--g));border-color:var(--sc,var(--g))}
+.tab{border-color:color-mix(in srgb,var(--sc,var(--line)) 35%,white)}
+#addBtn{background:#fff;color:var(--sc,var(--g));border:1.5px dashed var(--sc,var(--g))}
+.info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin-top:10px}
+.info>div{display:flex;flex-direction:column;min-width:0;border-inline-start:3px solid var(--sc,var(--g2));padding-inline-start:8px}
+.info .k{font-size:12px;color:var(--m)}
+.info .v{font-size:14px;font-weight:700;color:var(--t);word-break:break-word}
+.info .v.ltr{text-align:right;direction:rtl}
+.info .v bdi{unicode-bidi:isolate}
+.note{font-size:13px;color:var(--m);margin-top:8px}
+.acts{display:flex;flex-direction:column;gap:6px}
+.btn.ghostred{background:#fff;color:var(--r);border:1px solid var(--r)}
+.cnt.red{background:var(--r)!important;color:#fff}
+.reqlink{color:var(--b);font-weight:700}
+.res .cd{display:flex;flex-wrap:wrap;gap:4px 12px;direction:rtl;text-align:right}
+.line .nm{direction:ltr;text-align:left}
