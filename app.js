@@ -381,7 +381,7 @@ function exportExcel({ p, reps, lines }) {
   wb.Workbook = { Views: [{ RTL: true }] };
   for (const s of SECTIONS) {
     const { head, body } = aggregate(s.key, lines);
-    const aoa = [[`الموقف الشهري ل${s.full} - ${periodName(p)} - ${SECTOR}`], head, ...body];
+    const aoa = [[`الموقف الشهري - ${s.full} - ${periodName(p)} - ${SECTOR}`], head, ...body];
     const ws = XLSX.utils.aoa_to_sheet(aoa);
     ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: Math.min(head.length - 1, 10) } }];
     ws['!cols'] = head.map(h => ({ wch: h === 'اسم المادة' ? 55 : h === 'الملاحظات' ? 30 : h.length > 12 ? 16 : 11 }));
