@@ -122,52 +122,81 @@ async function ensureReport(period) {
   return r;
 }
 
-async function openReport(periodId, tab) {
+async function openReport(periodId, tab, editName) {
   const period = S.periods.find(p => p.id === periodId);
   app().innerHTML = centreHeader(`الموقف الشهري - ${periodName(period)}`, true) + `<main><div class="center muted pad">جارِ التحميل…</div></main>`;
   bindHeader(centreHome);
   let rep;
   try { rep = await ensureReport(period); } catch (e) { return $('main').innerHTML = `<div class="err">${esc(errMsg(e))}</div>`; }
   if (!rep) { $('main').innerHTML = `<div class="card muted center">هذا الشهر مغلق ولم يُرسل موقف.</div>`; return; }
-  const lines = await q(db.from('report_lines').select('*').eq('report_id', rep.id).order('created_at'));
   const editable = period.is_open;
+
+  // الخطوة الأولى: اسم معد الموقف
+  if (editable && (!rep.filled_by || editName)) {
+    $('main').innerHTML = `<div class="card"><h3>قبل ما تبدي بالموقف</h3>
+      <div class="small muted">اكتب اسم مسؤول الصيدلية اللي يعد الموقف هذا الشهر.</div>
+      <label class="f">اسم معد الموقف</label><input class="i" id="fb" value="${esc(rep.filled_by || '')}" autocomplete="name">
+      <div id="fbE"></div><div style="height:14px"></div><button class="btn block" id="fbB">متابعة</button></div>`;
+    $('#fb').focus();
+    $('#fb').onkeydown = e => { if (e.key === 'Enter') $('#fbB').click(); };
+    $('#fbB').onclick = async () => {
+      const v = $('#fb').value.trim().replace(/\s+/g, ' ');
+      if (v.length < 3) return $('#fbE').innerHTML = `<div class="err">اكتب الاسم الكامل لمعد الموقف.</div>`;
+      $('#fbB').disabled = true;
+      try { await q(db.from('reports').update({ filled_by: v, updated_at: new Date().toISOString() }).eq('id', rep.id)); openReport(periodId, tab); }
+      catch (e) { $('#fbB').disabled = false; $('#fbE').innerHTML = `<div class="err">${esc(errMsg(e))}</div>`; }
+    };
+    return;
+  }
+
+  const lines = await q(db.from('report_lines').select('*').eq('report_id', rep.id).order('created_at'));
+  const none = new Set(rep.none_sections || []);
   const cur = tab || 'missing';
   const counts = Object.fromEntries(SECTIONS.map(s => [s.key, lines.filter(l => l.section === s.key).length]));
+  const done = k => counts[k] > 0 || none.has(k);
   const secLines = lines.filter(l => l.section === cur);
   const sec = SEC[cur];
+  const isNone = none.has(cur) && !secLines.length;
+  const missingSecs = SECTIONS.filter(s => !done(s.key));
+  let body;
+  if (secLines.length) body = secLines.map(l => lineCard(l, editable)).join('');
+  else if (isNone) body = `<div class="nonebox">✓ لا يوجد ${esc(sec.full)} في المركز هذا الشهر</div>`;
+  else body = `<div class="card muted center">ما مضاف أي مادة ب${esc(sec.full)}.</div>`;
   $('main').innerHTML = `
     ${rep.status === 'submitted' ? `<div class="okbox">✅ تم إرسال الموقف بتاريخ ${fmtDate(rep.submitted_at)}.${editable ? ' تكدر تعدل لحد ما يقفل الشهر، والتعديل يوصل تلقائياً.' : ''}</div>` : ''}
     ${!editable ? `<div class="warn" style="margin-bottom:10px">هذا الشهر مغلق، تكدر بس تشوف الموقف.</div>` : ''}
-    <div class="tabs">${SECTIONS.map(s => `<button class="tab ${s.key === cur ? 'on' : ''}" data-tab="${s.key}">${s.icon} ${s.title}<span class="cnt">${counts[s.key]}</span></button>`).join('')}</div>
+    <div class="namebar"><span class="grow">معد الموقف: <b>${esc(rep.filled_by || '-')}</b></span>${editable ? `<button class="btn sm ghost" id="chgName">تغيير</button>` : ''}</div>
+    <div class="tabs">${SECTIONS.map(s => `<button class="tab ${s.key === cur ? 'on' : ''}" data-tab="${s.key}">${s.icon} ${s.title}<span class="cnt">${none.has(s.key) && !counts[s.key] ? 'لا يوجد' : counts[s.key]}</span></button>`).join('')}</div>
     <div class="small muted" style="margin:0 2px 10px">${esc(sec.hint)}</div>
-    ${secLines.length ? secLines.map(l => lineCard(l, editable)).join('') : `<div class="card muted center">ما مضاف أي مادة ب${esc(sec.full)}.${editable ? '<br><span class="small">إذا ماكو مواد بهالقسم اتركه فارغ.</span>' : ''}</div>`}
-    ${editable ? `<button class="btn light block" id="addBtn">+ إضافة مادة إلى ${esc(sec.title)}</button>` : ''}
-    <div class="card" style="margin-top:14px"><h3>معلومات معد الموقف</h3>
-      <label class="f">اسم مسؤول الصيدلية</label><input class="i" id="fb" value="${esc(rep.filled_by || '')}" ${editable ? '' : 'disabled'}>
-      <label class="f">رقم الهاتف</label><input class="i ltr" id="ph" inputmode="tel" value="${esc(rep.phone || '')}" ${editable ? '' : 'disabled'}></div>
+    ${body}
+    ${editable ? (isNone
+      ? `<button class="btn ghost block" id="undoNone">إلغاء "لا يوجد" وإضافة مواد</button>`
+      : `<button class="btn light block" id="addBtn">+ إضافة مادة إلى ${esc(sec.title)}</button>${!secLines.length ? `<div style="height:8px"></div><button class="btn ghost block" id="setNone">لا يوجد ${esc(sec.full)}</button>` : ''}`) : ''}
   </main>
-  ${editable ? `<div class="footer-bar"><div class="in"><button class="btn block" id="sendBtn">${rep.status === 'submitted' ? 'تحديث الإرسال' : 'إرسال الموقف'} (${lines.length} مادة)</button></div></div>` : ''}`;
+  ${editable ? `<div class="footer-bar"><div class="in"><button class="btn block" id="sendBtn">${rep.status === 'submitted' ? 'تحديث الإرسال' : 'إرسال الموقف'}</button></div></div>` : ''}`;
   app().querySelectorAll('[data-tab]').forEach(b => b.onclick = () => openReport(periodId, b.dataset.tab));
   if (!editable) return;
-  const saveInfo = async () => { await q(db.from('reports').update({ filled_by: $('#fb').value.trim() || null, phone: $('#ph').value.trim() || null, updated_at: new Date().toISOString() }).eq('id', rep.id)); };
-  $('#fb').onchange = saveInfo; $('#ph').onchange = saveInfo;
-  $('#addBtn').onclick = () => lineForm({ rep, period, section: cur, onSaved: () => openReport(periodId, cur) });
+  const setNone = async on => {
+    const ns = new Set(rep.none_sections || []); on ? ns.add(cur) : ns.delete(cur);
+    try { await q(db.from('reports').update({ none_sections: [...ns], updated_at: new Date().toISOString() }).eq('id', rep.id)); openReport(periodId, cur); } catch (e) { toast(errMsg(e)); }
+  };
+  $('#chgName').onclick = () => openReport(periodId, cur, true);
+  if ($('#setNone')) $('#setNone').onclick = () => setNone(true);
+  if ($('#undoNone')) $('#undoNone').onclick = () => setNone(false);
+  if ($('#addBtn')) $('#addBtn').onclick = () => lineForm({ rep, period, section: cur, onSaved: () => openReport(periodId, cur) });
   app().querySelectorAll('[data-edit]').forEach(b => b.onclick = () => lineForm({ rep, period, section: cur, line: secLines.find(l => l.id == b.dataset.edit), onSaved: () => openReport(periodId, cur) }));
   app().querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
     if (b.dataset.confirm !== '1') { b.dataset.confirm = '1'; b.textContent = 'تأكيد الحذف؟'; b.style.background = 'var(--r2)'; return; }
     try { await q(db.from('report_lines').delete().eq('id', b.dataset.del)); toast('انحذفت المادة'); openReport(periodId, cur); } catch (e) { toast(errMsg(e)); }
   });
   $('#sendBtn').onclick = async () => {
-    const fb = $('#fb').value.trim();
-    if (!fb) { toast('اكتب اسم مسؤول الصيدلية قبل الإرسال'); $('#fb').focus(); return; }
-    if (!lines.length && !confirmEmpty()) return;
+    if (missingSecs.length) { toast(`كمّل هالأقسام أولاً (أضف مواد أو اختار "لا يوجد"): ${missingSecs.map(s => s.title).join('، ')}`, 4500); openReport(periodId, missingSecs[0].key); return; }
     $('#sendBtn').disabled = true;
     try {
-      await q(db.from('reports').update({ status: 'submitted', submitted_at: new Date().toISOString(), updated_at: new Date().toISOString(), filled_by: fb, phone: $('#ph').value.trim() || null }).eq('id', rep.id));
+      await q(db.from('reports').update({ status: 'submitted', submitted_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', rep.id));
       toast('تم إرسال الموقف ✅'); openReport(periodId, cur);
     } catch (e) { $('#sendBtn').disabled = false; toast(errMsg(e)); }
   };
-  function confirmEmpty() { const b = $('#sendBtn'); if (b.dataset.c === '1') return true; b.dataset.c = '1'; b.textContent = 'ما مضاف أي مادة. اضغط مرة ثانية للتأكيد'; return false; }
 }
 
 function lineCard(l, editable) {
@@ -189,7 +218,10 @@ function lineCard(l, editable) {
     ${editable ? `<div class="row" style="flex-direction:column"><button class="iconbtn" data-edit="${l.id}">✏️</button><button class="iconbtn" data-del="${l.id}">🗑️</button></div>` : ''}</div>`;
 }
 
+function expYears(cur) { const y = new Date().getFullYear(); const ys = []; for (let i = 0; i <= 7; i++) ys.push(y + i); const c = cur ? Number(cur.slice(0, 4)) : null; if (c && !ys.includes(c)) ys.unshift(c); return ys; }
+function expVal() { const m = $('#fExpM')?.value, y = $('#fExpY')?.value; return m && y ? `${y}-${m}` : ''; }
 function lineForm({ rep, period, section, line, onSaved }) {
+  if (!rep.filled_by) { toast('اكتب اسم معد الموقف أولاً'); return; }
   const sec = SEC[section];
   const st = { item: line?.item_id ? S.itemById[line.item_id] : null, free: line && !line.item_id, supplier: line?.supplier || '', status: line?.item_status || '' };
   const needsExpiry = section === 'near_expiry' || section === 'surplus';
@@ -231,7 +263,7 @@ function lineForm({ rep, period, section, line, onSaved }) {
     }
     if (section === 'scarce') h += `<label class="f">الرصيد الحالي (اختياري)</label><input class="i" id="fQty" type="number" inputmode="decimal" min="0" value="${line?.qty ?? ''}">`;
     if (needsExpiry) {
-      h += `<label class="f">تاريخ النفاذ (الشهر والسنة)</label><input class="i" id="fExp" type="month" value="${line?.expiry ? line.expiry.slice(0, 7) : ''}"><div id="expWarn"></div>
+      h += `<label class="f">تاريخ النفاذ</label><div class="exp2"><select class="i" id="fExpM"><option value="">الشهر</option>${MONTHS.map((m, i) => `<option value="${String(i + 1).padStart(2, '0')}" ${line?.expiry && Number(line.expiry.slice(5, 7)) === i + 1 ? 'selected' : ''}>${i + 1} - ${m}</option>`).join('')}</select><select class="i" id="fExpY"><option value="">السنة</option>${expYears(line?.expiry).map(y => `<option value="${y}" ${line?.expiry && Number(line.expiry.slice(0, 4)) === y ? 'selected' : ''}>${y}</option>`).join('')}</select></div><div id="expWarn"></div>
         <label class="f">الكمية</label><input class="i" id="fQty" type="number" inputmode="decimal" min="0" value="${line?.qty ?? ''}">
         <label class="f">جهة التجهيز</label><div class="choice" id="sup"><button data-v="شركة">شركة</button><button data-v="مشتريات">مشتريات</button></div>`;
       if (section === 'near_expiry') h += `<label class="f">موقف المادة</label><div class="choice" id="sts"><button data-v="قيد الصرف">قيد الصرف</button><button data-v="فائض">فائض</button></div>`;
@@ -240,9 +272,9 @@ function lineForm({ rep, period, section, line, onSaved }) {
     f.innerHTML = h;
     const choice = (id, key) => { const el = $('#' + id); if (!el) return; const paint = () => el.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === st[key])); el.querySelectorAll('button').forEach(b => b.onclick = () => { st[key] = b.dataset.v; paint(); }); paint(); };
     choice('sup', 'supplier'); choice('sts', 'status');
-    if ($('#fExp')) { const chk = () => { const v = $('#fExp').value; const m = v ? monthsUntil(v + '-01') : null;
+    if ($('#fExpM')) { const chk = () => { const v = expVal(); const m = v ? monthsUntil(v + '-01') : null;
       $('#expWarn').innerHTML = v && section === 'near_expiry' && m > 9 ? `<div class="warn">تاريخ النفاذ بعد ${m} شهر، يعني مو قريبة نفاد (الحد 9 أشهر). تأكد من التاريخ.</div>` : v && m < 0 ? `<div class="err">هذه المادة منتهية الصلاحية.</div>` : ''; };
-      $('#fExp').oninput = chk; chk(); }
+      $('#fExpM').onchange = chk; $('#fExpY').onchange = chk; chk(); }
   };
   renderPick(); renderFields();
   $('#fSave').onclick = async () => {
@@ -254,7 +286,7 @@ function lineForm({ rep, period, section, line, onSaved }) {
     const qv = $('#fQty') ? $('#fQty').value : '';
     row.qty = qv === '' ? null : Number(qv);
     if (needsExpiry) {
-      const ev = $('#fExp').value; if (!ev) return err('اختر تاريخ النفاذ.');
+      const ev = expVal(); if (!ev) return err('اختر شهر وسنة النفاذ.');
       if (row.qty === null || !(row.qty > 0)) return err('اكتب الكمية.');
       if (!st.supplier) return err('اختر جهة التجهيز (شركة أو مشتريات).');
       row.expiry = ev + '-01'; row.supplier = st.supplier;
@@ -265,7 +297,9 @@ function lineForm({ rep, period, section, line, onSaved }) {
     try {
       if (line) await q(db.from('report_lines').update(row).eq('id', line.id));
       else await q(db.from('report_lines').insert(row));
-      await db.from('reports').update({ updated_at: new Date().toISOString() }).eq('id', rep.id);
+      const upd = { updated_at: new Date().toISOString() };
+      if ((rep.none_sections || []).includes(section)) upd.none_sections = rep.none_sections.filter(x => x !== section);
+      await db.from('reports').update(upd).eq('id', rep.id);
       closeSheet(); toast('انحفظت ✅'); onSaved();
     } catch (e) { $('#fSave').disabled = false; err(errMsg(e)); }
   };
@@ -316,7 +350,7 @@ async function adminStatus() {
     <div class="small muted" style="margin:0 2px 8px">${p.is_open ? 'الشهر مفتوح' : 'الشهر مغلق'}${p.deadline ? ' · آخر موعد: ' + fmtDate(p.deadline) : ''}${late && p.is_open ? ' · <b style="color:var(--r)">انتهى الموعد</b>' : ''}</div>
     <div class="card" style="padding:4px 12px">${S.centres.map(c => { const r = byC[c.id]; const n = r ? lines.filter(l => l.report_id === r.id).length : 0;
       const b = r?.status === 'submitted' ? `<span class="badge b-ok">أرسل ✅ ${fmtDate(r.submitted_at)}</span>` : r ? `<span class="badge b-dr">مسودة</span>` : `<span class="badge b-no">${late ? 'متأخر ❌' : 'لم يُرسل'}</span>`;
-      return `<div class="centre-row" data-c="${c.id}"><div class="grow"><b>${esc(c.name)}</b><div class="small muted">${n} مادة${r?.filled_by ? ' · ' + esc(r.filled_by) : ''}${r?.phone ? ' · <span class="ltr">' + esc(r.phone) + '</span>' : ''}</div></div>${b}</div>`; }).join('')}</div>`;
+      return `<div class="centre-row" data-c="${c.id}"><div class="grow"><b>${esc(c.name)}</b><div class="small muted">${n} مادة${r?.filled_by ? ' · ' + esc(r.filled_by) : ''}</div></div>${b}</div>`; }).join('')}</div>`;
   $('#aBody').querySelectorAll('[data-c]').forEach(el => el.onclick = () => adminCentreReport(p, Number(el.dataset.c), byC[el.dataset.c], lines));
 }
 
@@ -324,7 +358,7 @@ function adminCentreReport(p, cid, rep, lines) {
   const c = S.centres.find(x => x.id === cid);
   const mine = rep ? lines.filter(l => l.report_id === rep.id) : [];
   const saveNeeds = S.needs; S.needs = S.needsAll[cid] || {};
-  const body = SECTIONS.map(s => { const ls = mine.filter(l => l.section === s.key); return `<h3 style="margin:14px 0 8px">${s.icon} ${s.full} (${ls.length})</h3>` + (ls.length ? ls.map(l => lineCard(l, false)).join('') : `<div class="small muted">لا يوجد</div>`); }).join('');
+  const body = SECTIONS.map(s => { const ls = mine.filter(l => l.section === s.key); return `<h3 style="margin:14px 0 8px">${s.icon} ${s.full} (${ls.length})</h3>` + (ls.length ? ls.map(l => lineCard(l, false)).join('') : (rep?.none_sections || []).includes(s.key) ? `<div class="nonebox">✓ أشّر لا يوجد</div>` : `<div class="small muted">ما تعبّأ</div>`); }).join('');
   S.needs = saveNeeds;
   openSheet(`<div class="row"><h2 class="grow">${esc(c.name)} - ${esc(periodName(p))}</h2><button class="btn sm ghost" data-close>إغلاق</button></div>
     <div class="small muted">${rep ? (rep.status === 'submitted' ? 'أرسل بتاريخ ' + fmtDate(rep.submitted_at) : 'مسودة (ما أرسل بعد)') : 'ما بدأ بالموقف'}${rep?.filled_by ? ' · ' + esc(rep.filled_by) : ''}</div>${body}`);
@@ -389,8 +423,9 @@ function exportExcel({ p, reps, lines }) {
     XLSX.utils.book_append_sheet(wb, ws, s.title);
   }
   const byC = Object.fromEntries(reps.map(r => [r.centre_id, r]));
-  const st = [['المركز', 'الحالة', 'تاريخ الإرسال', 'مسؤول الصيدلية', 'الهاتف', 'عدد المواد'], ...S.centres.map(c => { const r = byC[c.id]; return [c.name, r ? (r.status === 'submitted' ? 'أرسل' : 'مسودة') : 'لم يرسل', r?.submitted_at ? fmtDate(r.submitted_at) : '', r?.filled_by || '', r?.phone || '', r ? lines.filter(l => l.report_id === r.id).length : 0]; })];
-  const ws2 = XLSX.utils.aoa_to_sheet(st); ws2['!cols'] = [{ wch: 18 }, { wch: 10 }, { wch: 14 }, { wch: 22 }, { wch: 16 }, { wch: 10 }];
+  const secCell = (r, k) => { if (!r) return ''; const n = lines.filter(l => l.report_id === r.id && l.section === k).length; return n ? n : (r.none_sections || []).includes(k) ? 'لا يوجد' : ''; };
+  const st = [['المركز', 'الحالة', 'تاريخ الإرسال', 'معد الموقف', ...SECTIONS.map(x => x.title)], ...S.centres.map(c => { const r = byC[c.id]; return [c.name, r ? (r.status === 'submitted' ? 'أرسل' : 'مسودة') : 'لم يرسل', r?.submitted_at ? fmtDate(r.submitted_at) : '', r?.filled_by || '', ...SECTIONS.map(x => secCell(r, x.key))]; })];
+  const ws2 = XLSX.utils.aoa_to_sheet(st); ws2['!cols'] = [{ wch: 18 }, { wch: 10 }, { wch: 14 }, { wch: 24 }, { wch: 10 }, { wch: 10 }, { wch: 12 }, { wch: 10 }]; ws2['!views'] = [{ RTL: true }];
   XLSX.utils.book_append_sheet(wb, ws2, 'التسليم');
   XLSX.writeFile(wb, `موقف ${periodName(p)} - ${SECTOR}.xlsx`);
 }

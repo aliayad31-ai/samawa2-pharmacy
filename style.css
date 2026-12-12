@@ -1,6 +1,6 @@
 :root{--g:#0f6e5c;--g2:#e6f3ef;--r:#c0392b;--r2:#fdecea;--y:#b7791f;--y2:#fff7e0;--b:#2b6cb0;--b2:#e8f1fb;--t:#1f2a30;--m:#6b7780;--line:#e3e8eb;--bg:#f5f7f8}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--t);font-family:"Segoe UI",Tahoma,"Noto Naskh Arabic",Arial,sans-serif;font-size:16px}
+html,body{margin:0;background:var(--bg);color:var(--t);font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif;font-size:16px}
 button,input,select,textarea{font:inherit}
 .hidden{display:none!important}
 .center{text-align:center}.muted{color:var(--m)}.pad{padding:24px}.small{font-size:13px}
@@ -73,3 +73,8 @@ table.t td.tot{font-weight:bold;background:var(--g2)!important}
 .centre-row:last-child{border-bottom:0}
 .toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#263238;color:#fff;padding:11px 18px;border-radius:10px;z-index:30;font-size:15px;max-width:90vw;text-align:center}
 @media(min-width:700px){.stats{grid-template-columns:repeat(4,1fr)}}
+
+.namebar{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px}
+.nonebox{background:var(--g2);color:var(--g);border-radius:12px;padding:14px;text-align:center;font-weight:700;margin-bottom:10px}
+.exp2{display:flex;gap:8px}.exp2 select{flex:1}
+.tab.none{border-color:var(--g)}
