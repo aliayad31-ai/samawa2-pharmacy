@@ -7,10 +7,10 @@ const SECTOR = 'قطاع السماوة الثاني';
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 
 const SECTIONS = [
-  { key: 'missing', title: 'مفقود', icon: '❌', full: 'المواد المفقودة', hint: 'المادة غير موجودة نهائياً في صيدلية المركز.' },
-  { key: 'scarce', title: 'شحيح', icon: '⚠️', full: 'المواد الشحيحة', hint: 'المادة موجودة لكن ما تكفي المركز لمدة شهر.' },
-  { key: 'near_expiry', title: 'قريبة نفاد', icon: '🕐', full: 'المواد القريبة النفاد', hint: 'المواد اللي ينتهي تاريخ صلاحيتها خلال 9 أشهر أو أقل.' },
-  { key: 'surplus', title: 'فائض', icon: '📦', full: 'المواد الفائضة', hint: 'الكمية الزائدة عن حاجة المركز.' },
+  { key: 'missing', title: 'مفقود', icon: '❌', full: 'المواد المفقودة', none: 'لا توجد مواد مفقودة', hint: 'المادة غير موجودة نهائياً في صيدلية المركز.' },
+  { key: 'scarce', title: 'شحيح', icon: '⚠️', full: 'المواد الشحيحة', none: 'لا توجد مواد شحيحة', hint: 'المادة موجودة لكن ما تكفي المركز لمدة شهر.' },
+  { key: 'near_expiry', title: 'قريبة نفاد', icon: '🕐', full: 'المواد القريبة النفاد', none: 'لا توجد مواد قريبة النفاد', hint: 'المواد اللي ينتهي تاريخ صلاحيتها خلال 9 أشهر أو أقل.' },
+  { key: 'surplus', title: 'فائض', icon: '📦', full: 'المواد الفائضة', none: 'لا توجد مواد فائضة', hint: 'الكمية الزائدة عن حاجة المركز.' },
 ];
 const SEC = Object.fromEntries(SECTIONS.map(s => [s.key, s]));
 const MONTHS = ['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];
@@ -160,7 +160,7 @@ async function openReport(periodId, tab, editName) {
   const missingSecs = SECTIONS.filter(s => !done(s.key));
   let body;
   if (secLines.length) body = secLines.map(l => lineCard(l, editable)).join('');
-  else if (isNone) body = `<div class="nonebox">✓ لا يوجد ${esc(sec.full)} في المركز هذا الشهر</div>`;
+  else if (isNone) body = `<div class="nonebox">✓ ${esc(sec.none)} في المركز هذا الشهر</div>`;
   else body = `<div class="card muted center">ما مضاف أي مادة ب${esc(sec.full)}.</div>`;
   $('main').innerHTML = `
     ${rep.status === 'submitted' ? `<div class="okbox">✅ تم إرسال الموقف بتاريخ ${fmtDate(rep.submitted_at)}.${editable ? ' تكدر تعدل لحد ما يقفل الشهر، والتعديل يوصل تلقائياً.' : ''}</div>` : ''}
@@ -171,7 +171,7 @@ async function openReport(periodId, tab, editName) {
     ${body}
     ${editable ? (isNone
       ? `<button class="btn ghost block" id="undoNone">إلغاء "لا يوجد" وإضافة مواد</button>`
-      : `<button class="btn light block" id="addBtn">+ إضافة مادة إلى ${esc(sec.title)}</button>${!secLines.length ? `<div style="height:8px"></div><button class="btn ghost block" id="setNone">لا يوجد ${esc(sec.full)}</button>` : ''}`) : ''}
+      : `<button class="btn light block" id="addBtn">+ إضافة مادة إلى ${esc(sec.title)}</button>${!secLines.length ? `<div style="height:8px"></div><button class="btn ghost block" id="setNone">${esc(sec.none)}</button>` : ''}`) : ''}
   </main>
   ${editable ? `<div class="footer-bar"><div class="in"><button class="btn block" id="sendBtn">${rep.status === 'submitted' ? 'تحديث الإرسال' : 'إرسال الموقف'}</button></div></div>` : ''}`;
   app().querySelectorAll('[data-tab]').forEach(b => b.onclick = () => openReport(periodId, b.dataset.tab));
@@ -358,7 +358,7 @@ function adminCentreReport(p, cid, rep, lines) {
   const c = S.centres.find(x => x.id === cid);
   const mine = rep ? lines.filter(l => l.report_id === rep.id) : [];
   const saveNeeds = S.needs; S.needs = S.needsAll[cid] || {};
-  const body = SECTIONS.map(s => { const ls = mine.filter(l => l.section === s.key); return `<h3 style="margin:14px 0 8px">${s.icon} ${s.full} (${ls.length})</h3>` + (ls.length ? ls.map(l => lineCard(l, false)).join('') : (rep?.none_sections || []).includes(s.key) ? `<div class="nonebox">✓ أشّر لا يوجد</div>` : `<div class="small muted">ما تعبّأ</div>`); }).join('');
+  const body = SECTIONS.map(s => { const ls = mine.filter(l => l.section === s.key); return `<h3 style="margin:14px 0 8px">${s.icon} ${s.full} (${ls.length})</h3>` + (ls.length ? ls.map(l => lineCard(l, false)).join('') : (rep?.none_sections || []).includes(s.key) ? `<div class="nonebox">✓ ${esc(s.none)}</div>` : `<div class="small muted">ما تعبّأ</div>`); }).join('');
   S.needs = saveNeeds;
   openSheet(`<div class="row"><h2 class="grow">${esc(c.name)} - ${esc(periodName(p))}</h2><button class="btn sm ghost" data-close>إغلاق</button></div>
     <div class="small muted">${rep ? (rep.status === 'submitted' ? 'أرسل بتاريخ ' + fmtDate(rep.submitted_at) : 'مسودة (ما أرسل بعد)') : 'ما بدأ بالموقف'}${rep?.filled_by ? ' · ' + esc(rep.filled_by) : ''}</div>${body}`);
