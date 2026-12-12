@@ -171,7 +171,7 @@ async function openReport(periodId, tab, editName) {
     ${rep.status === 'submitted' ? `<div class="okbox">✅ تم إرسال الموقف بتاريخ ${fmtDate(rep.submitted_at)}.${editable ? ' تكدر تعدل لحد ما يقفل الشهر، والتعديل يوصل تلقائياً.' : ''}</div>` : ''}
     ${!editable ? `<div class="warn" style="margin-bottom:10px">هذا الشهر مغلق، تكدر بس تشوف الموقف.</div>` : ''}
     <div class="namebar"><span class="grow">معد الموقف: <b>${esc(rep.filled_by || '-')}</b></span>${editable ? `<button class="btn sm ghost" id="chgName">تغيير</button>` : ''}</div>
-    <div class="tabs">${SECTIONS.map(s => `<button class="tab ${s.key === cur ? 'on' : ''}" style="--sc:${s.c}" data-tab="${s.key}">${s.title}<span class="cnt">${none.has(s.key) && !counts[s.key] ? 'لا يوجد' : counts[s.key]}</span></button>`).join('')}</div>
+    <div class="tabs sectabs">${SECTIONS.map(s => `<button class="tab ${s.key === cur ? 'on' : ''}" style="--sc:${s.c}" data-tab="${s.key}">${s.title}<span class="cnt">${none.has(s.key) && !counts[s.key] ? 'لا يوجد' : counts[s.key]}</span></button>`).join('')}</div>
     <div class="small muted" style="margin:0 2px 10px">${esc(sec.hint)}</div>
     ${body}
     ${editable ? (isNone

@@ -95,3 +95,6 @@ html,body{transition:background .25s}
 .reqlink{color:var(--b);font-weight:700}
 .res .cd{display:flex;flex-wrap:wrap;gap:4px 12px;direction:rtl;text-align:right}
 .line .nm{direction:ltr;text-align:left}
+.sectabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;overflow:visible}
+.sectabs .tab{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px;border-radius:12px;font-size:14px;white-space:normal;text-align:center}
+.sectabs .tab .cnt{margin:0;font-size:12px}
