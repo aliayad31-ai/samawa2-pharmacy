@@ -98,3 +98,24 @@ html,body{transition:background .25s}
 .sectabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;overflow:visible}
 .sectabs .tab{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px;border-radius:12px;font-size:14px;white-space:normal;text-align:center}
 .sectabs .tab .cnt{margin:0;font-size:12px}
+.tools{gap:8px;margin:0 0 10px}
+.sendbox{margin-top:28px;padding:14px;border-radius:14px;background:#fff;border:1px solid var(--line)}
+.sendbox .t{font-weight:700;margin-bottom:8px}
+.secst{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.secst span{font-size:13px;padding:3px 10px;border-radius:999px;background:#eef6f0;color:#1f7a3f}
+.secst span.no{background:#fbeeed;color:#c0392b}
+#printArea{display:none}
+@media print{
+  body{background:#fff!important}
+  #app,#toast,#sheet{display:none!important}
+  #printArea{display:block;direction:rtl;font-family:'Cairo',sans-serif;color:#000}
+  #printArea h1{font-size:17px;margin:0 0 4px;text-align:center}
+  #printArea .pmeta{text-align:center;font-size:12px;margin-bottom:10px}
+  #printArea h2{font-size:14px;margin:14px 0 6px}
+  #printArea table{width:100%;border-collapse:collapse;font-size:11px}
+  #printArea th,#printArea td{border:1px solid #444;padding:3px 5px;text-align:center}
+  #printArea th{background:#eee}
+  #printArea .pnone{border:1px solid #444;padding:6px;font-size:12px}
+  #printArea .psign{display:flex;justify-content:space-around;margin-top:40px;font-size:13px}
+  @page{size:A4 landscape;margin:10mm}
+}
