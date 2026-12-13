@@ -173,7 +173,7 @@ async function openReport(periodId, tab, editName) {
     ${rep.status === 'submitted' ? `<div class="okbox">✅ تم إرسال الموقف بتاريخ ${fmtDate(rep.submitted_at)}.${editable ? ' تكدر تعدل لحد ما يقفل الشهر، والتعديل يوصل تلقائياً.' : ''}</div>` : ''}
     ${!editable ? `<div class="warn" style="margin-bottom:10px">هذا الشهر مغلق، تكدر بس تشوف الموقف.</div>` : ''}
     <div class="namebar"><span class="grow">معد الموقف: <b>${esc(rep.filled_by || '-')}</b></span>${editable ? `<button class="btn sm ghost" id="chgName">تغيير</button>` : ''}</div>
-    <div class="row tools"><button class="btn sm light grow" id="dlBtn">تنزيل الموقف Excel</button><button class="btn sm light grow" id="prBtn">طباعة الموقف</button></div>
+    <div class="row tools"><button class="btn sm light grow" id="prBtn">طباعة الموقف</button></div>
     <div class="tabs sectabs">${SECTIONS.map(s => `<button class="tab ${s.key === cur ? 'on' : ''}" style="--sc:${s.c}" data-tab="${s.key}">${s.title}<span class="cnt">${none.has(s.key) && !counts[s.key] ? 'لا يوجد' : counts[s.key]}</span></button>`).join('')}</div>
     <div class="small muted" style="margin:0 2px 10px">${esc(sec.hint)}</div>
     ${body}
@@ -187,7 +187,6 @@ async function openReport(periodId, tab, editName) {
   </main>`;
   app().querySelectorAll('[data-tab]').forEach(b => b.onclick = () => openReport(periodId, b.dataset.tab));
   const pack = { period, rep, lines, none };
-  $('#dlBtn').onclick = () => centreExcel(pack);
   $('#prBtn').onclick = () => centrePrint(pack);
   if (!editable) return;
   const setNone = async on => {
@@ -250,7 +249,10 @@ function centrePrint({ period, rep, lines, none }) {
     SECTIONS.map(s => { const { head, rows, emptyText } = centreRows(s.key, lines, none);
       return `<h2>${esc(s.full)}</h2>` + (rows.length ? `<table><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${esc(typeof c === 'number' ? fmtN(c) : c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : `<div class="pnone">${esc(emptyText)}</div>`); }).join('') +
     `<div class="psign"><span>توقيع معد الموقف</span><span>توقيع مدير المركز</span></div>`;
-  setTimeout(() => window.print(), 100);
+  const oldTitle = document.title; document.title = ' ';
+  const restore = () => { document.title = oldTitle; window.removeEventListener('afterprint', restore); };
+  window.addEventListener('afterprint', restore);
+  setTimeout(() => { window.print(); setTimeout(restore, 1500); }, 100);
 }
 function infoGrid(pairs) {
   return `<div class="info">${pairs.filter(p => p && p[1] !== '' && p[1] != null).map(([k, v, ltr]) => `<div><span class="k">${k}</span><span class="v${ltr ? ' ltr' : ''}"><bdi>${v}</bdi></span></div>`).join('')}</div>`;
