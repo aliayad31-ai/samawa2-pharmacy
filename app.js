@@ -25,7 +25,7 @@ const fmtN = n => (n === null || n === undefined || n === '') ? '' : Number(n).t
 const periodName = p => p ? `${MONTHS[p.month - 1]} ${p.year}` : '';
 const fmtExp = d => { if (!d) return ''; const [y, m] = d.split('-'); return `${m}/${y}`; };
 const fmtDate = d => d ? new Date(d).toLocaleDateString('en-GB') : '';
-function theme(sec) { const r = document.documentElement.style; if (sec) { r.setProperty('--bg', sec.bg); r.setProperty('--sc', sec.c); } else { r.removeProperty('--bg'); r.removeProperty('--sc'); } }
+function theme(sec) { const r = document.documentElement.style; if (sec) r.setProperty('--sc', sec.c); else r.removeProperty('--sc'); }
 function toast(msg, ms = 2500) { const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.add('hidden'), ms); }
 function openSheet(html) { $('#sheetBody').innerHTML = html; $('#sheet').classList.remove('hidden'); }
 function closeSheet() { $('#sheet').classList.add('hidden'); $('#sheetBody').innerHTML = ''; }
