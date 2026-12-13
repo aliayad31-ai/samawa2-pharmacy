@@ -166,7 +166,7 @@ async function openReport(periodId, tab, editName) {
   const isNone = none.has(cur) && !secLines.length;
   const missingSecs = SECTIONS.filter(s => !done(s.key));
   let body;
-  if (secLines.length) body = secLines.map(l => lineCard(l, editable)).join('');
+  if (secLines.length) body = (secLines.length > 5 ? `<input class="i lflt" id="lflt" placeholder="ابحث بالمواد المضافة (${secLines.length} مادة)">` : '') + `<div class="list">${secLines.map((l, i) => lineRow(l, i)).join('')}</div>`;
   else if (isNone) body = `<div class="nonebox">✓ ${esc(sec.none)} في المركز هذا الشهر</div>`;
   else body = `<div class="card muted center">ما مضاف أي مادة ب${esc(sec.full)}.</div>`;
   $('main').innerHTML = `
@@ -186,6 +186,10 @@ async function openReport(periodId, tab, editName) {
       <button class="btn block" id="sendBtn">${rep.status === 'submitted' ? 'تحديث الإرسال' : 'إرسال الموقف'}</button></div>` : ''}
   </main>`;
   app().querySelectorAll('[data-tab]').forEach(b => b.onclick = () => openReport(periodId, b.dataset.tab));
+  if ($('#lflt')) $('#lflt').oninput = () => { const t = enDigits($('#lflt').value).trim().toLowerCase(); app().querySelectorAll('.lrow').forEach(r => r.classList.toggle('hidden', !!t && !r.textContent.toLowerCase().includes(t))); };
+  app().querySelectorAll('[data-open]').forEach(r => r.onclick = () => lineDetails(secLines.find(l => l.id == r.dataset.open), editable, {
+    edit: l => { closeSheet(); lineForm({ rep, period, section: cur, line: l, onSaved: () => openReport(periodId, cur) }); },
+    del: async l => { await q(db.from('report_lines').delete().eq('id', l.id)); closeSheet(); toast('انحذفت المادة'); openReport(periodId, cur); } }));
   const pack = { period, rep, lines, none };
   $('#prBtn').onclick = () => centrePrint(pack);
   if (!editable) return;
@@ -256,6 +260,26 @@ function centrePrint({ period, rep, lines, none }) {
 }
 function infoGrid(pairs) {
   return `<div class="info">${pairs.filter(p => p && p[1] !== '' && p[1] != null).map(([k, v, ltr]) => `<div><span class="k">${k}</span><span class="v${ltr ? ' ltr' : ''}"><bdi>${v}</bdi></span></div>`).join('')}</div>`;
+}
+function lineSummary(l) {
+  if (l.section === 'missing' || l.section === 'scarce') {
+    const need = l.item_id ? S.needs[l.item_id] : null; const a = [];
+    if (l.section === 'scarce' && l.qty != null) a.push('الرصيد ' + fmtN(l.qty));
+    if (need) a.push('المطلوب لـ3 أشهر ' + fmtN(need / 4));
+    return a.join(' · ') || esc(l.unit || '');
+  }
+  return ['النفاذ ' + fmtExp(l.expiry), 'الكمية ' + fmtN(l.qty), esc(l.supplier || ''), esc(l.item_status || '')].filter(x => x && x.trim()).join(' · ');
+}
+function lineRow(l, i) {
+  return `<div class="lrow" data-open="${l.id}"><span class="no">${i + 1}</span><div class="grow"><div class="nm">${esc(l.item_name)}</div><div class="sm">${lineSummary(l)}</div></div><span class="chev">‹</span></div>`;
+}
+function lineDetails(l, editable, h) {
+  if (!l) return;
+  openSheet(`<div class="nm ltrname">${esc(l.item_name)}</div>${lineCard(l, false).replace(/^<div class="card line"><div class="grow"><div class="nm">.*?<\/div>/, '<div><div>')}
+    <div class="row" style="margin-top:16px">${editable ? `<button class="btn grow" id="ldE">تعديل</button><button class="btn ghostred" id="ldD">حذف</button>` : ''}<button class="btn ghost" data-close>إغلاق</button></div>`);
+  if (!editable) return;
+  $('#ldE').onclick = () => h.edit(l);
+  $('#ldD').onclick = async () => { const b = $('#ldD'); if (b.dataset.c !== '1') { b.dataset.c = '1'; b.textContent = 'تأكيد الحذف؟'; b.style.background = 'var(--r2)'; return; } b.disabled = true; try { await h.del(l); } catch (e) { b.disabled = false; toast(errMsg(e)); } };
 }
 function lineCard(l, editable) {
   const it = l.item_id ? S.itemById[l.item_id] : null;

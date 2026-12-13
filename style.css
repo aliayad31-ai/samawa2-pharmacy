@@ -120,3 +120,13 @@ html,body{transition:background .25s}
   @page{size:A4 landscape;margin:0}
   #printArea{padding:12mm}
 }
+.list{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:10px}
+.lrow{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.lrow:last-child{border-bottom:0}
+.lrow:active{background:var(--g2)}
+.lrow .no{min-width:24px;height:24px;border-radius:999px;background:var(--g2);color:var(--m);font-size:12px;display:flex;align-items:center;justify-content:center}
+.lrow .nm{direction:ltr;text-align:left;font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lrow .sm{font-size:12.5px;color:var(--m);margin-top:2px}
+.lrow .chev{color:var(--m);font-size:20px}
+.lflt{margin-bottom:8px}
+.ltrname{direction:ltr;text-align:left;font-weight:700;font-size:16px;margin-bottom:4px}
