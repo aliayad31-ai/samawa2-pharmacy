@@ -49,7 +49,7 @@ async function renderLogin(msg) {
   app().innerHTML = `<div class="login"><div class="logo">💊</div>
     <h2 class="center" style="margin:0">شعبة الصيدلة</h2><p class="center muted" style="margin:4px 0 20px">${SECTOR}</p>
     <div class="card"><label class="f">المركز الصحي</label><select id="lgC" class="i"><option value="">جارِ تحميل المراكز…</option></select>
-    <label class="f">كلمة المرور</label><input id="lgP" class="i" type="password" autocomplete="current-password">
+    <label class="f">كلمة المرور</label><input id="lgP" class="i" type="password" inputmode="numeric" enterkeyhint="go" autocomplete="current-password">
     <div id="lgE"></div><div style="height:14px"></div><button id="lgB" class="btn block">دخول</button></div>
     <p class="center muted small">إذا نسيت كلمة المرور، راجع مسؤول شعبة الصيدلة.</p></div>`;
   if (msg) $('#lgE').innerHTML = `<div class="err">${esc(msg)}</div>`;
@@ -142,7 +142,7 @@ async function openReport(periodId, tab, editName) {
   if (editable && (!rep.filled_by || editName)) {
     $('main').innerHTML = `<div class="card"><h3>قبل البدء بالموقف</h3>
       <div class="small muted">اكتب اسم مسؤول الصيدلية الذي يعدّ موقف هذا الشهر.</div>
-      <label class="f">اسم معد الموقف</label><input class="i" id="fb" value="${esc(rep.filled_by || '')}" autocomplete="name">
+      <label class="f">اسم معد الموقف</label><input class="i" id="fb" value="${esc(rep.filled_by || '')}" autocomplete="name" enterkeyhint="done">
       <div id="fbE"></div><div style="height:14px"></div><button class="btn block" id="fbB">متابعة</button></div>`;
     $('#fb').focus();
     $('#fb').onkeydown = e => { if (e.key === 'Enter') $('#fbB').click(); };
@@ -166,7 +166,7 @@ async function openReport(periodId, tab, editName) {
   const isNone = none.has(cur) && !secLines.length;
   const missingSecs = SECTIONS.filter(s => !done(s.key));
   let body;
-  if (secLines.length) body = (secLines.length > 5 ? `<input class="i lflt" id="lflt" placeholder="ابحث بالمواد المضافة (${secLines.length} مادة)">` : '') + `<div class="list">${secLines.map((l, i) => lineRow(l, i)).join('')}</div>`;
+  if (secLines.length) body = (secLines.length > 5 ? `<input class="i lflt" id="lflt" type="search" enterkeyhint="search" autocomplete="off" placeholder="ابحث بالمواد المضافة (${secLines.length} مادة)">` : '') + `<div class="list">${secLines.map((l, i) => lineRow(l, i)).join('')}</div>`;
   else if (isNone) body = `<div class="nonebox">✓ ${esc(sec.none)} في المركز لهذا الشهر</div>`;
   else body = `<div class="card muted center">لم تُضف أي مادة إلى ${esc(sec.full)}.</div>`;
   $('main').innerHTML = `
@@ -334,7 +334,7 @@ function lineForm({ rep, period, section, line, onSaved }) {
       $('#chg').onclick = () => { st.item = null; st.free = false; renderPick(); renderFields(); };
       return;
     }
-    w.innerHTML = `<label class="f">ابحث عن المادة (اكتب أول حروف الاسم بالإنكليزية أو الرمز الوطني)</label><input class="i ltr" id="srch" placeholder="amox" autocomplete="off"><div class="results" id="res"></div>`;
+    w.innerHTML = `<label class="f">ابحث عن المادة (اكتب أول حروف الاسم بالإنكليزية أو الرمز الوطني)</label><input class="i ltr" id="srch" type="search" enterkeyhint="search" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="amox" autocomplete="off"><div class="results" id="res"></div>`;
     const draw = () => {
       const t = enDigits($('#srch').value.trim()).toLowerCase().replace(/\s+/g, ' ');
       const words = t.split(' ').filter(Boolean);
