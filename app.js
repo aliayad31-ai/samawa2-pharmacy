@@ -21,6 +21,8 @@ const app = () => $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const enDigits = v => String(v ?? '').replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, d => d.charCodeAt(0) - 0x6F0);
 const toNum = v => { const t = enDigits(v).trim().replace(/[\u066C,\s]/g, '').replace(/\u066B/g, '.'); return t === '' ? null : Number(t); };
+function arCount(n, one, two, few, many) { n = Number(n) || 0; if (n === 1) return one; if (n === 2) return two; const r = n % 100; return `${fmtN(n)} ${r >= 3 && r <= 10 ? few : many}`; }
+const nItems = n => arCount(n, 'مادة واحدة', 'مادتان', 'مواد', 'مادة');
 const fmtN = n => (n === null || n === undefined || n === '') ? '' : Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
 const periodName = p => p ? `${MONTHS[p.month - 1]} ${p.year}` : '';
 const fmtExp = d => { if (!d) return ''; const [y, m] = d.split('-'); return `${m}/${y}`; };
@@ -166,7 +168,7 @@ async function openReport(periodId, tab, editName) {
   const isNone = none.has(cur) && !secLines.length;
   const missingSecs = SECTIONS.filter(s => !done(s.key));
   let body;
-  if (secLines.length) body = (secLines.length > 5 ? `<input class="i lflt" id="lflt" type="search" enterkeyhint="search" autocomplete="off" placeholder="ابحث بالمواد المضافة (${secLines.length} مادة)">` : '') + `<div class="list">${secLines.map((l, i) => lineRow(l, i)).join('')}</div>`;
+  if (secLines.length) body = (secLines.length > 5 ? `<input class="i lflt" id="lflt" type="search" enterkeyhint="search" autocomplete="off" placeholder="ابحث في المواد المضافة (${nItems(secLines.length)})">` : '') + `<div class="list">${secLines.map((l, i) => lineRow(l, i)).join('')}</div>`;
   else if (isNone) body = `<div class="nonebox">✓ ${esc(sec.none)} في المركز لهذا الشهر</div>`;
   else body = `<div class="card muted center">لم تُضف أي مادة إلى ${esc(sec.full)}.</div>`;
   $('main').innerHTML = `
@@ -209,7 +211,7 @@ async function openReport(periodId, tab, editName) {
   $('#sendBtn').onclick = async () => {
     if (missingSecs.length) { toast(`أكمل هذه الأقسام أولاً (أضف مواد أو اختر "لا يوجد"): ${missingSecs.map(s => s.title).join('، ')}`, 4500); openReport(periodId, missingSecs[0].key); return; }
     openSheet(`<h2>تأكيد الإرسال</h2><p>هل تريد إرسال موقف ${esc(periodName(period))} لمسؤول الشعبة؟</p>
-      <div class="secst">${SECTIONS.map(s => `<span class="ok">${s.title}: ${counts[s.key] ? counts[s.key] + ' مادة' : 'لا يوجد'}</span>`).join('')}</div>
+      <div class="secst">${SECTIONS.map(s => `<span class="ok">${s.title}: ${counts[s.key] ? nItems(counts[s.key]) : 'لا يوجد'}</span>`).join('')}</div>
       <div class="row" style="margin-top:16px"><button class="btn grow" id="cfSend">إرسال</button><button class="btn ghost" data-close>رجوع</button></div>`);
     $('#cfSend').onclick = async () => {
     $('#cfSend').disabled = true;
@@ -266,9 +268,9 @@ function lineSummary(l) {
     const need = l.item_id ? S.needs[l.item_id] : null; const a = [];
     if (l.section === 'scarce' && l.qty != null) a.push('الرصيد ' + fmtN(l.qty));
     if (need) a.push('المطلوب لـ3 أشهر ' + fmtN(need / 4));
-    return a.join(' · ') || esc(l.unit || '');
+    return a.map(x => `<span class="pt">${x}</span>`).join(' · ') || esc(l.unit || '');
   }
-  return ['النفاذ ' + fmtExp(l.expiry), 'الكمية ' + fmtN(l.qty), esc(l.supplier || ''), esc(l.item_status || '')].filter(x => x && x.trim()).join(' · ');
+  return ['النفاذ ' + fmtExp(l.expiry), 'الكمية ' + fmtN(l.qty), esc(l.supplier || ''), esc(l.item_status || '')].filter(x => x && x.trim()).map(x => `<span class="pt">${x}</span>`).join(' · ');
 }
 function lineRow(l, i) {
   return `<div class="lrow" data-open="${l.id}"><span class="no">${i + 1}</span><div class="grow"><div class="nm">${esc(l.item_name)}</div><div class="sm">${lineSummary(l)}</div></div><span class="chev">‹</span></div>`;
@@ -368,7 +370,7 @@ function lineForm({ rep, period, section, line, onSaved }) {
     const choice = (id, key) => { const el = $('#' + id); if (!el) return; const paint = () => el.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === st[key])); el.querySelectorAll('button').forEach(b => b.onclick = () => { st[key] = b.dataset.v; paint(); }); paint(); };
     choice('sup', 'supplier'); choice('sts', 'status');
     if ($('#fExpM')) { const chk = () => { const v = expVal(); const m = v ? monthsUntil(v + '-01') : null;
-      $('#expWarn').innerHTML = v && section === 'near_expiry' && m > 9 ? `<div class="warn">تاريخ النفاذ بعد ${m} شهراً، أي أنها ليست قريبة النفاد (الحد 9 أشهر). تأكد من التاريخ.</div>` : v && m < 0 ? `<div class="err">هذه المادة منتهية الصلاحية.</div>` : ''; };
+      $('#expWarn').innerHTML = v && section === 'near_expiry' && m > 9 ? `<div class="warn">تاريخ النفاذ بعد ${arCount(m, 'شهر واحد', 'شهرين', 'أشهر', 'شهراً')}، أي أنها ليست قريبة النفاد (الحد 9 أشهر). تأكد من التاريخ.</div>` : v && m < 0 ? `<div class="err">هذه المادة منتهية الصلاحية.</div>` : ''; };
       $('#fExpM').onchange = chk; $('#fExpY').onchange = chk; chk(); }
   };
   renderPick(); renderFields();
@@ -412,7 +414,7 @@ async function adminHome() {
   app().innerHTML = adminHeader() + `<main>
     <div class="tabs">${tabs.map(([k, t]) => `<button class="tab ${A.tab === k ? 'on' : ''}" data-at="${k}">${t}</button>`).join('')}</div>
     ${(A.tab === 'status' || A.tab === 'tables') ? `<div class="row" style="margin-bottom:10px"><select class="i" id="perSel">${S.periods.map(p => `<option value="${p.id}" ${p.id === A.periodId ? 'selected' : ''}>الموقف الشهري - ${esc(periodName(p))}${p.is_open ? '' : ' (مغلق)'}</option>`).join('')}</select></div>` : ''}
-    ${pendN && A.tab !== 'requests' ? `<div class="warn" style="margin:0 0 10px;cursor:pointer" id="pendBn">أكو ${pendN} طلب إضافة مادة من المراكز بانتظار موافقتك. اضغط هنا.</div>` : ''}
+    ${pendN && A.tab !== 'requests' ? `<div class="warn" style="margin:0 0 10px;cursor:pointer" id="pendBn">يوجد ${arCount(pendN, 'طلب واحد', 'طلبان', 'طلبات', 'طلباً')} لإضافة مواد من المراكز بانتظار موافقتك. اضغط هنا.</div>` : ''}
     <div id="aBody"><div class="center muted pad">جارِ التحميل…</div></div></main>`;
   $('#hOut').onclick = logout;
   if ($('#pendBn')) $('#pendBn').onclick = () => { A.tab = 'requests'; adminHome(); };
@@ -450,7 +452,7 @@ async function adminStatus() {
     <div class="small muted" style="margin:0 2px 8px">${p.is_open ? 'الشهر مفتوح' : 'الشهر مغلق'}${p.deadline ? ' · آخر موعد: ' + fmtDate(p.deadline) : ''}${late && p.is_open ? ' · <b style="color:var(--r)">انتهى الموعد</b>' : ''}</div>
     <div class="card" style="padding:4px 12px">${S.centres.map(c => { const r = byC[c.id]; const n = r ? lines.filter(l => l.report_id === r.id).length : 0;
       const b = r?.status === 'submitted' ? `<span class="badge b-ok">أرسل ✅ ${fmtDate(r.submitted_at)}</span>` : r ? `<span class="badge b-dr">مسودة</span>` : `<span class="badge b-no">${late ? 'متأخر ❌' : 'لم يُرسل'}</span>`;
-      return `<div class="centre-row" data-c="${c.id}"><div class="grow"><b>${esc(c.name)}</b><div class="small muted">${n} مادة${r?.filled_by ? ' · ' + esc(r.filled_by) : ''}</div></div>${b}</div>`; }).join('')}</div>`;
+      return `<div class="centre-row" data-c="${c.id}"><div class="grow"><b>${esc(c.name)}</b><div class="small muted">${n ? nItems(n) : "لا توجد مواد"}${r?.filled_by ? ' · ' + esc(r.filled_by) : ''}</div></div>${b}</div>`; }).join('')}</div>`;
   $('#aBody').querySelectorAll('[data-c]').forEach(el => el.onclick = () => adminCentreReport(p, Number(el.dataset.c), byC[el.dataset.c], lines));
 }
 
