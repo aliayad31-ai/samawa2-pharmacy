@@ -263,14 +263,15 @@ function centrePrint({ period, rep, lines, none }) {
 function infoGrid(pairs) {
   return `<div class="info">${pairs.filter(p => p && p[1] !== '' && p[1] != null).map(([k, v, ltr]) => `<div><span class="k">${k}</span><span class="v${ltr ? ' ltr' : ''}"><bdi>${v}</bdi></span></div>`).join('')}</div>`;
 }
+function ptJoin(a) { return a.map((x, i) => `<span class="pt">${x}${i < a.length - 1 ? ' ·' : ''}</span>`).join(' '); }
 function lineSummary(l) {
   if (l.section === 'missing' || l.section === 'scarce') {
     const need = l.item_id ? S.needs[l.item_id] : null; const a = [];
     if (l.section === 'scarce' && l.qty != null) a.push('الرصيد ' + fmtN(l.qty));
     if (need) a.push('المطلوب لـ3 أشهر ' + fmtN(need / 4));
-    return a.map(x => `<span class="pt">${x}</span>`).join(' · ') || esc(l.unit || '');
+    return ptJoin(a) || esc(l.unit || '');
   }
-  return ['النفاذ ' + fmtExp(l.expiry), 'الكمية ' + fmtN(l.qty), esc(l.supplier || ''), esc(l.item_status || '')].filter(x => x && x.trim()).map(x => `<span class="pt">${x}</span>`).join(' · ');
+  return ptJoin(['النفاذ ' + fmtExp(l.expiry), 'الكمية ' + fmtN(l.qty), esc(l.supplier || ''), esc(l.item_status || '')].filter(x => x && x.trim()));
 }
 function lineRow(l, i) {
   return `<div class="lrow" data-open="${l.id}"><span class="no">${i + 1}</span><div class="grow"><div class="nm">${esc(l.item_name)}</div><div class="sm">${lineSummary(l)}</div></div><span class="chev">‹</span></div>`;
