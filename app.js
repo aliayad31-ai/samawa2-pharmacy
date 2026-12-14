@@ -8,7 +8,7 @@ const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSe
 
 const SECTIONS = [
   { key: 'missing', title: 'مفقود', c: '#c0392b', bg: '#fbeeed', full: 'المواد المفقودة', none: 'لا توجد مواد مفقودة', hint: 'المادة غير موجودة نهائياً في صيدلية المركز.' },
-  { key: 'scarce', title: 'شحيح', c: '#b7791f', bg: '#fdf5e4', full: 'المواد الشحيحة', none: 'لا توجد مواد شحيحة', hint: 'المادة موجودة لكن ما تكفي المركز لمدة شهر.' },
+  { key: 'scarce', title: 'شحيح', c: '#94600f', bg: '#fdf5e4', full: 'المواد الشحيحة', none: 'لا توجد مواد شحيحة', hint: 'المادة موجودة لكن ما تكفي المركز لمدة شهر.' },
   { key: 'near_expiry', title: 'قريبة نفاد', c: '#6b46c1', bg: '#f2eefb', full: 'المواد القريبة النفاد', none: 'لا توجد مواد قريبة النفاد', hint: 'المواد اللي ينتهي تاريخ صلاحيتها خلال 9 أشهر أو أقل.' },
   { key: 'surplus', title: 'فائض', c: '#2b6cb0', bg: '#eaf2fb', full: 'المواد الفائضة', none: 'لا توجد مواد فائضة', hint: 'الكمية الزائدة عن حاجة المركز.' },
 ];
@@ -46,7 +46,7 @@ async function boot() {
 
 async function renderLogin(msg) {
   theme(null);
-  app().innerHTML = `<div class="login"><div class="logo">💊</div>
+  app().innerHTML = `<div class="login"><div class="logo"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="8.5" width="18" height="7" rx="3.5" transform="rotate(-35 12 12)"/><path d="M9.7 8.7l4.6 6.6"/></svg></div>
     <h2 class="center" style="margin:0">شعبة الصيدلة</h2><p class="center muted" style="margin:4px 0 20px">${SECTOR}</p>
     <div class="card"><label class="f">المركز الصحي</label><select id="lgC" class="i"><option value="">جارِ تحميل المراكز…</option></select>
     <label class="f">الباسوورد</label><input id="lgP" class="i" type="password" autocomplete="current-password">
@@ -108,12 +108,14 @@ function bindHeader(backFn) { $('#hOut').onclick = logout; if (backFn && $('#hBa
 
 async function centreHome() {
   theme(null);
-  const [reps, reqs] = await Promise.all([q(db.from('reports').select('id,period_id,status,submitted_at').eq('centre_id', S.centre.id)), q(db.from('item_requests').select('*').eq('centre_id', S.centre.id).order('created_at', { ascending: false }).limit(10))]);
+  const [reps, reqs] = await Promise.all([q(db.from('reports').select('id,period_id,status,submitted_at,none_sections,report_lines(section)').eq('centre_id', S.centre.id)), q(db.from('item_requests').select('*').eq('centre_id', S.centre.id).order('created_at', { ascending: false }).limit(10))]);
   const reqB = r => r.status === 'added' ? '<span class="badge b-ok">انضافت للقائمة</span>' : r.status === 'rejected' ? '<span class="badge b-no">مرفوض</span>' : '<span class="badge b-dr">قيد المراجعة</span>';
   const byP = Object.fromEntries(reps.map(r => [r.period_id, r]));
   const open = S.periods.filter(p => p.is_open), closed = S.periods.filter(p => !p.is_open);
-  const card = p => { const r = byP[p.id]; const st = r?.status === 'submitted' ? `<span class="badge b-ok">تم الإرسال ✅</span>` : r ? `<span class="badge b-dr">مسودة</span>` : `<span class="badge b-no">لم يُرسل</span>`;
-    return `<div class="card row" data-p="${p.id}" style="cursor:pointer"><div class="grow"><h3>الموقف الشهري - ${esc(periodName(p))}</h3><div class="small muted">${p.is_open ? (p.deadline ? 'آخر موعد للتسليم: ' + fmtDate(p.deadline) : 'مفتوح') : 'مغلق'}</div></div>${st}</div>`; };
+  const card = p => { const r = byP[p.id]; const st = r?.status === 'submitted' ? `<span class="badge b-ok">تم الإرسال</span>` : r ? `<span class="badge b-dr">قيد الإعداد</span>` : `<span class="badge b-no">لم يبدأ</span>`;
+    const nd = r ? SECTIONS.filter(s => (r.none_sections || []).includes(s.key) || (r.report_lines || []).some(l => l.section === s.key)).length : 0;
+    const act = r?.status === 'submitted' ? (p.is_open ? 'عرض أو تعديل الموقف' : 'عرض الموقف') : !p.is_open ? 'عرض الموقف' : r ? 'إكمال الموقف' : 'بدء الموقف';
+    return `<div class="card pcard" data-p="${p.id}"><div class="row"><h3 class="grow">الموقف الشهري - ${esc(periodName(p))}</h3>${st}</div><div class="small muted">${p.is_open ? (p.deadline ? 'آخر موعد للتسليم: ' + fmtDate(p.deadline) : 'مفتوح') : 'مغلق'}</div>${r && r.status !== 'submitted' && p.is_open ? `<div class="prog"><div class="bar"><span style="width:${nd * 25}%"></span></div><span class="small">${nd} من 4 أقسام مكتملة</span></div>` : ''}${p.is_open || r ? `<button class="btn ${p.is_open && r?.status !== 'submitted' ? '' : 'light'} block" style="margin-top:12px">${act}</button>` : ''}</div>`; };
   app().innerHTML = centreHeader() + `<main>
     ${open.length ? `<h3 style="margin:6px 2px 10px">المطلوب منكم</h3>` + open.map(card).join('') : `<div class="card muted center">ماكو موقف مفتوح حالياً.</div>`}
     ${closed.length ? `<h3 style="margin:18px 2px 10px" class="muted">المواقف السابقة</h3>` + closed.map(card).join('') : ''}
@@ -210,7 +212,7 @@ async function openReport(periodId, tab, editName) {
     if (missingSecs.length) { toast(`كمّل هالأقسام أولاً (أضف مواد أو اختار "لا يوجد"): ${missingSecs.map(s => s.title).join('، ')}`, 4500); openReport(periodId, missingSecs[0].key); return; }
     openSheet(`<h2>تأكيد الإرسال</h2><p>متأكد تريد ترسل موقف ${esc(periodName(period))} لمسؤول الشعبة؟</p>
       <div class="secst">${SECTIONS.map(s => `<span class="ok">${s.title}: ${counts[s.key] ? counts[s.key] + ' مادة' : 'لا يوجد'}</span>`).join('')}</div>
-      <div class="row" style="margin-top:16px"><button class="btn grow" id="cfSend">نعم، أرسل</button><button class="btn ghost" data-close>رجوع</button></div>`);
+      <div class="row sheet-acts"><button class="btn grow" id="cfSend">نعم، أرسل</button><button class="btn ghost" data-close>رجوع</button></div>`);
     $('#cfSend').onclick = async () => {
     $('#cfSend').disabled = true;
     try {
@@ -266,9 +268,9 @@ function lineSummary(l) {
     const need = l.item_id ? S.needs[l.item_id] : null; const a = [];
     if (l.section === 'scarce' && l.qty != null) a.push('الرصيد ' + fmtN(l.qty));
     if (need) a.push('المطلوب لـ3 أشهر ' + fmtN(need / 4));
-    return a.join(' · ') || esc(l.unit || '');
+    return a.length ? a.map(x => `<span>${x}</span>`).join('') : `<span>${esc(l.unit || '')}</span>`;
   }
-  return ['النفاذ ' + fmtExp(l.expiry), 'الكمية ' + fmtN(l.qty), esc(l.supplier || ''), esc(l.item_status || '')].filter(x => x && x.trim()).join(' · ');
+  return ['النفاذ ' + fmtExp(l.expiry), 'الكمية ' + fmtN(l.qty), esc(l.supplier || ''), esc(l.item_status || '')].filter(x => x && x.trim()).map(x => `<span>${x}</span>`).join('');
 }
 function lineRow(l, i) {
   return `<div class="lrow" data-open="${l.id}"><span class="no">${i + 1}</span><div class="grow"><div class="nm">${esc(l.item_name)}</div><div class="sm">${lineSummary(l)}</div></div><span class="chev">‹</span></div>`;
@@ -276,7 +278,7 @@ function lineRow(l, i) {
 function lineDetails(l, editable, h) {
   if (!l) return;
   openSheet(`<div class="nm ltrname">${esc(l.item_name)}</div>${lineCard(l, false).replace(/^<div class="card line"><div class="grow"><div class="nm">.*?<\/div>/, '<div><div>')}
-    <div class="row" style="margin-top:16px">${editable ? `<button class="btn grow" id="ldE">تعديل</button><button class="btn ghostred" id="ldD">حذف</button>` : ''}<button class="btn ghost" data-close>إغلاق</button></div>`);
+    <div class="row sheet-acts">${editable ? `<button class="btn grow" id="ldE">تعديل</button><button class="btn ghostred" id="ldD">حذف</button>` : ''}<button class="btn ghost" data-close>إغلاق</button></div>`);
   if (!editable) return;
   $('#ldE').onclick = () => h.edit(l);
   $('#ldD').onclick = async () => { const b = $('#ldD'); if (b.dataset.c !== '1') { b.dataset.c = '1'; b.textContent = 'تأكيد الحذف؟'; b.style.background = 'var(--r2)'; return; } b.disabled = true; try { await h.del(l); } catch (e) { b.disabled = false; toast(errMsg(e)); } };
@@ -303,7 +305,7 @@ function requestItemForm(prefill) {
     <label class="f">الشكل الصيدلاني</label><input class="i ltr" id="rqF" placeholder="tablet, syrup, ampoule...">
     <label class="f">ملاحظات (اختياري)</label><input class="i" id="rqT">
     <div id="rqE"></div>
-    <div class="row" style="margin-top:16px"><button class="btn grow" id="rqB">إرسال الطلب</button><button class="btn ghost" data-close>إلغاء</button></div>`);
+    <div class="row sheet-acts"><button class="btn grow" id="rqB">إرسال الطلب</button><button class="btn ghost" data-close>إلغاء</button></div>`);
   $('#rqB').onclick = async () => {
     const name = $('#rqN').value.trim().replace(/\s+/g, ' ');
     if (name.length < 3) return $('#rqE').innerHTML = `<div class="err">اكتب اسم المادة.</div>`;
@@ -324,7 +326,7 @@ function lineForm({ rep, period, section, line, onSaved }) {
     <div id="pickWrap"></div>
     <div id="fields"></div>
     <div id="fErr"></div>
-    <div class="row" style="margin-top:16px"><button class="btn grow" id="fSave">حفظ</button><button class="btn ghost" data-close>إلغاء</button></div>`);
+    <div class="row sheet-acts"><button class="btn grow" id="fSave" disabled>حفظ المادة</button><button class="btn ghost" data-close>إلغاء</button></div>`);
   const renderPick = () => {
     const w = $('#pickWrap');
     if (st.item || st.free) {
@@ -332,8 +334,10 @@ function lineForm({ rep, period, section, line, onSaved }) {
         ? `<div class="picked"><div class="nm">${esc(st.item.name)}</div>${infoGrid([['الرمز الوطني', esc(st.item.code || ''), true], ['الشكل الصيدلاني', esc(st.item.unit || ''), true]])}<button class="btn sm ghost" id="chg" style="margin-top:8px">تغيير المادة</button></div>`
         : `<div class="picked"><div class="nm">${esc(line?.item_name || '')}</div>${infoGrid([['الشكل الصيدلاني', esc(line?.unit || ''), true]])}<div class="small muted">مادة مضافة يدوياً سابقاً</div><button class="btn sm ghost" id="chg" style="margin-top:8px">اختيار من القائمة</button></div>`;
       $('#chg').onclick = () => { st.item = null; st.free = false; renderPick(); renderFields(); };
+      $('#fSave').disabled = false;
       return;
     }
+    $('#fSave').disabled = true;
     w.innerHTML = `<label class="f">ابحث عن المادة (اكتب أول حروف الاسم بالإنكليزي أو الرمز الوطني)</label><input class="i ltr" id="srch" placeholder="amox" autocomplete="off"><div class="results" id="res"></div>`;
     const draw = () => {
       const t = enDigits($('#srch').value.trim()).toLowerCase().replace(/\s+/g, ' ');
@@ -449,7 +453,7 @@ async function adminStatus() {
     <div class="stats"><div class="stat"><div class="n" style="color:var(--g)">${sub}</div><div class="l">أرسلوا</div></div><div class="stat"><div class="n" style="color:var(--y)">${dr}</div><div class="l">مسودة</div></div><div class="stat"><div class="n" style="color:var(--r)">${no}</div><div class="l">ما بدوا</div></div></div>
     <div class="small muted" style="margin:0 2px 8px">${p.is_open ? 'الشهر مفتوح' : 'الشهر مغلق'}${p.deadline ? ' · آخر موعد: ' + fmtDate(p.deadline) : ''}${late && p.is_open ? ' · <b style="color:var(--r)">انتهى الموعد</b>' : ''}</div>
     <div class="card" style="padding:4px 12px">${S.centres.map(c => { const r = byC[c.id]; const n = r ? lines.filter(l => l.report_id === r.id).length : 0;
-      const b = r?.status === 'submitted' ? `<span class="badge b-ok">أرسل ✅ ${fmtDate(r.submitted_at)}</span>` : r ? `<span class="badge b-dr">مسودة</span>` : `<span class="badge b-no">${late ? 'متأخر ❌' : 'لم يُرسل'}</span>`;
+      const b = r?.status === 'submitted' ? `<span class="badge b-ok">أرسل ${fmtDate(r.submitted_at)}</span>` : r ? `<span class="badge b-dr">مسودة</span>` : `<span class="badge b-no">${late ? 'متأخر' : 'لم يُرسل'}</span>`;
       return `<div class="centre-row" data-c="${c.id}"><div class="grow"><b>${esc(c.name)}</b><div class="small muted">${n} مادة${r?.filled_by ? ' · ' + esc(r.filled_by) : ''}</div></div>${b}</div>`; }).join('')}</div>`;
   $('#aBody').querySelectorAll('[data-c]').forEach(el => el.onclick = () => adminCentreReport(p, Number(el.dataset.c), byC[el.dataset.c], lines));
 }
