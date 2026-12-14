@@ -8,8 +8,8 @@ const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSe
 
 const SECTIONS = [
   { key: 'missing', title: 'مفقود', c: '#c0392b', bg: '#fbeeed', full: 'المواد المفقودة', none: 'لا توجد مواد مفقودة', hint: 'المادة غير موجودة نهائياً في صيدلية المركز.' },
-  { key: 'scarce', title: 'شحيح', c: '#94600f', bg: '#fdf5e4', full: 'المواد الشحيحة', none: 'لا توجد مواد شحيحة', hint: 'المادة موجودة لكن ما تكفي المركز لمدة شهر.' },
-  { key: 'near_expiry', title: 'قريبة نفاد', c: '#6b46c1', bg: '#f2eefb', full: 'المواد القريبة النفاد', none: 'لا توجد مواد قريبة النفاد', hint: 'المواد اللي ينتهي تاريخ صلاحيتها خلال 9 أشهر أو أقل.' },
+  { key: 'scarce', title: 'شحيح', c: '#94600f', bg: '#fdf5e4', full: 'المواد الشحيحة', none: 'لا توجد مواد شحيحة', hint: 'المادة موجودة لكنها لا تكفي المركز لمدة شهر.' },
+  { key: 'near_expiry', title: 'قريبة نفاد', c: '#6b46c1', bg: '#f2eefb', full: 'المواد القريبة النفاد', none: 'لا توجد مواد قريبة النفاد', hint: 'المواد التي تنتهي صلاحيتها خلال 9 أشهر أو أقل.' },
   { key: 'surplus', title: 'فائض', c: '#2b6cb0', bg: '#eaf2fb', full: 'المواد الفائضة', none: 'لا توجد مواد فائضة', hint: 'الكمية الزائدة عن حاجة المركز.' },
 ];
 const SEC = Object.fromEntries(SECTIONS.map(s => [s.key, s]));
@@ -31,7 +31,7 @@ function openSheet(html) { $('#sheetBody').innerHTML = html; $('#sheet').classLi
 function closeSheet() { $('#sheet').classList.add('hidden'); $('#sheetBody').innerHTML = ''; }
 document.addEventListener('click', e => { if (e.target.matches('[data-close]')) closeSheet(); });
 function monthsUntil(dateStr) { const d = new Date(dateStr + 'T00:00:00'); const n = new Date(); return (d.getFullYear() - n.getFullYear()) * 12 + (d.getMonth() - n.getMonth()); }
-function errMsg(e) { const m = (e && (e.message || e.error_description)) || String(e); if (/Invalid login/i.test(m)) return 'الباسوورد غلط، تأكد منه وأعد المحاولة.'; if (/fetch|network/i.test(m)) return 'ماكو انترنت أو الاتصال ضعيف. أعد المحاولة.'; return m; }
+function errMsg(e) { const m = (e && (e.message || e.error_description)) || String(e); if (/Invalid login/i.test(m)) return 'كلمة المرور غير صحيحة. تأكد منها وأعد المحاولة.'; if (/fetch|network/i.test(m)) return 'لا يوجد اتصال بالإنترنت أو الاتصال ضعيف. أعد المحاولة.'; return m; }
 async function q(promise) { const { data, error } = await promise; if (error) throw error; return data; }
 
 /* ---------------- Boot & auth ---------------- */
@@ -49,9 +49,9 @@ async function renderLogin(msg) {
   app().innerHTML = `<div class="login"><div class="logo"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="8.5" width="18" height="7" rx="3.5" transform="rotate(-35 12 12)"/><path d="M9.7 8.7l4.6 6.6"/></svg></div>
     <h2 class="center" style="margin:0">شعبة الصيدلة</h2><p class="center muted" style="margin:4px 0 20px">${SECTOR}</p>
     <div class="card"><label class="f">المركز الصحي</label><select id="lgC" class="i"><option value="">جارِ تحميل المراكز…</option></select>
-    <label class="f">الباسوورد</label><input id="lgP" class="i" type="password" autocomplete="current-password">
+    <label class="f">كلمة المرور</label><input id="lgP" class="i" type="password" autocomplete="current-password">
     <div id="lgE"></div><div style="height:14px"></div><button id="lgB" class="btn block">دخول</button></div>
-    <p class="center muted small">إذا نسيت الباسوورد، راجع مسؤول شعبة الصيدلة.</p></div>`;
+    <p class="center muted small">إذا نسيت كلمة المرور، راجع مسؤول شعبة الصيدلة.</p></div>`;
   if (msg) $('#lgE').innerHTML = `<div class="err">${esc(msg)}</div>`;
   try {
     const cs = await q(db.from('centres').select('id,name,login_email,sort,is_store').order('sort'));
@@ -64,7 +64,7 @@ async function renderLogin(msg) {
   $('#lgB').onclick = async () => {
     const email = $('#lgC').value, password = enDigits($('#lgP').value.trim());
     if (!email) return $('#lgE').innerHTML = `<div class="err">اختر المركز أولاً.</div>`;
-    if (!password) return $('#lgE').innerHTML = `<div class="err">اكتب الباسوورد.</div>`;
+    if (!password) return $('#lgE').innerHTML = `<div class="err">اكتب كلمة المرور.</div>`;
     $('#lgB').disabled = true; $('#lgB').textContent = 'جارِ الدخول…';
     const { data, error } = await db.auth.signInWithPassword({ email, password });
     if (error) { $('#lgB').disabled = false; $('#lgB').textContent = 'دخول'; return $('#lgE').innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; }
@@ -109,7 +109,7 @@ function bindHeader(backFn) { $('#hOut').onclick = logout; if (backFn && $('#hBa
 async function centreHome() {
   theme(null);
   const [reps, reqs] = await Promise.all([q(db.from('reports').select('id,period_id,status,submitted_at,none_sections,report_lines(section)').eq('centre_id', S.centre.id)), q(db.from('item_requests').select('*').eq('centre_id', S.centre.id).order('created_at', { ascending: false }).limit(10))]);
-  const reqB = r => r.status === 'added' ? '<span class="badge b-ok">انضافت للقائمة</span>' : r.status === 'rejected' ? '<span class="badge b-no">مرفوض</span>' : '<span class="badge b-dr">قيد المراجعة</span>';
+  const reqB = r => r.status === 'added' ? '<span class="badge b-ok">أُضيفت للقائمة</span>' : r.status === 'rejected' ? '<span class="badge b-no">مرفوض</span>' : '<span class="badge b-dr">قيد المراجعة</span>';
   const byP = Object.fromEntries(reps.map(r => [r.period_id, r]));
   const open = S.periods.filter(p => p.is_open), closed = S.periods.filter(p => !p.is_open);
   const card = p => { const r = byP[p.id]; const st = r?.status === 'submitted' ? `<span class="badge b-ok">تم الإرسال</span>` : r ? `<span class="badge b-dr">قيد الإعداد</span>` : `<span class="badge b-no">لم يبدأ</span>`;
@@ -117,7 +117,7 @@ async function centreHome() {
     const act = r?.status === 'submitted' ? (p.is_open ? 'عرض أو تعديل الموقف' : 'عرض الموقف') : !p.is_open ? 'عرض الموقف' : r ? 'إكمال الموقف' : 'بدء الموقف';
     return `<div class="card pcard" data-p="${p.id}"><div class="row"><h3 class="grow">الموقف الشهري - ${esc(periodName(p))}</h3>${st}</div><div class="small muted">${p.is_open ? (p.deadline ? 'آخر موعد للتسليم: ' + fmtDate(p.deadline) : 'مفتوح') : 'مغلق'}</div>${r && r.status !== 'submitted' && p.is_open ? `<div class="prog"><div class="bar"><span style="width:${nd * 25}%"></span></div><span class="small">${nd} من 4 أقسام مكتملة</span></div>` : ''}${p.is_open || r ? `<button class="btn ${p.is_open && r?.status !== 'submitted' ? '' : 'light'} block" style="margin-top:12px">${act}</button>` : ''}</div>`; };
   app().innerHTML = centreHeader() + `<main>
-    ${open.length ? `<h3 style="margin:6px 2px 10px">المطلوب منكم</h3>` + open.map(card).join('') : `<div class="card muted center">ماكو موقف مفتوح حالياً.</div>`}
+    ${open.length ? `<h3 style="margin:6px 2px 10px">المطلوب منكم</h3>` + open.map(card).join('') : `<div class="card muted center">لا يوجد موقف مفتوح حالياً.</div>`}
     ${closed.length ? `<h3 style="margin:18px 2px 10px" class="muted">المواقف السابقة</h3>` + closed.map(card).join('') : ''}
     ${reqs.length ? `<h3 style="margin:18px 2px 10px" class="muted">طلبات إضافة المواد</h3><div class="card" style="padding:4px 12px">${reqs.map(r => `<div class="centre-row" style="cursor:default"><div class="grow"><b class="ltr">${esc(r.name)}</b><div class="small muted">${fmtDate(r.created_at)}</div></div>${reqB(r)}</div>`).join('')}</div>` : ''}
   </main>`;
@@ -142,8 +142,8 @@ async function openReport(periodId, tab, editName) {
 
   // الخطوة الأولى: اسم معد الموقف
   if (editable && (!rep.filled_by || editName)) {
-    $('main').innerHTML = `<div class="card"><h3>قبل ما تبدي بالموقف</h3>
-      <div class="small muted">اكتب اسم مسؤول الصيدلية اللي يعد الموقف هذا الشهر.</div>
+    $('main').innerHTML = `<div class="card"><h3>قبل البدء بالموقف</h3>
+      <div class="small muted">اكتب اسم مسؤول الصيدلية الذي يعدّ موقف هذا الشهر.</div>
       <label class="f">اسم معد الموقف</label><input class="i" id="fb" value="${esc(rep.filled_by || '')}" autocomplete="name">
       <div id="fbE"></div><div style="height:14px"></div><button class="btn block" id="fbB">متابعة</button></div>`;
     $('#fb').focus();
@@ -169,11 +169,11 @@ async function openReport(periodId, tab, editName) {
   const missingSecs = SECTIONS.filter(s => !done(s.key));
   let body;
   if (secLines.length) body = (secLines.length > 5 ? `<input class="i lflt" id="lflt" placeholder="ابحث بالمواد المضافة (${secLines.length} مادة)">` : '') + `<div class="list">${secLines.map((l, i) => lineRow(l, i)).join('')}</div>`;
-  else if (isNone) body = `<div class="nonebox">✓ ${esc(sec.none)} في المركز هذا الشهر</div>`;
-  else body = `<div class="card muted center">ما مضاف أي مادة ب${esc(sec.full)}.</div>`;
+  else if (isNone) body = `<div class="nonebox">✓ ${esc(sec.none)} في المركز لهذا الشهر</div>`;
+  else body = `<div class="card muted center">لم تُضف أي مادة إلى ${esc(sec.full)}.</div>`;
   $('main').innerHTML = `
-    ${rep.status === 'submitted' ? `<div class="okbox">✅ تم إرسال الموقف بتاريخ ${fmtDate(rep.submitted_at)}.${editable ? ' تكدر تعدل لحد ما يقفل الشهر، والتعديل يوصل تلقائياً.' : ''}</div>` : ''}
-    ${!editable ? `<div class="warn" style="margin-bottom:10px">هذا الشهر مغلق، تكدر بس تشوف الموقف.</div>` : ''}
+    ${rep.status === 'submitted' ? `<div class="okbox">تم إرسال الموقف بتاريخ ${fmtDate(rep.submitted_at)}.${editable ? ' يمكنك التعديل حتى إغلاق الشهر، ويصل التعديل تلقائياً.' : ''}</div>` : ''}
+    ${!editable ? `<div class="warn" style="margin-bottom:10px">هذا الشهر مغلق، يمكنك عرض الموقف فقط.</div>` : ''}
     <div class="namebar"><span class="grow">معد الموقف: <b>${esc(rep.filled_by || '-')}</b></span>${editable ? `<button class="btn sm ghost" id="chgName">تغيير</button>` : ''}</div>
     <div class="row tools"><button class="btn sm light grow" id="prBtn">طباعة الموقف</button></div>
     <div class="tabs sectabs">${SECTIONS.map(s => `<button class="tab ${s.key === cur ? 'on' : ''}" style="--sc:${s.c}" data-tab="${s.key}">${s.title}<span class="cnt">${none.has(s.key) && !counts[s.key] ? 'لا يوجد' : counts[s.key]}</span></button>`).join('')}</div>
@@ -184,14 +184,14 @@ async function openReport(periodId, tab, editName) {
       : `<button class="btn light block" id="addBtn">+ إضافة مادة إلى ${esc(sec.title)}</button>${!secLines.length ? `<div style="height:8px"></div><button class="btn ghost block" id="setNone">${esc(sec.none)}</button>` : ''}`) : ''}
     ${editable ? `<div class="sendbox"><div class="t">إرسال الموقف لمسؤول الشعبة</div>
       <div class="secst">${SECTIONS.map(s => `<span class="${done(s.key) ? 'ok' : 'no'}">${done(s.key) ? '✓' : '✗'} ${s.title}</span>`).join('')}</div>
-      ${missingSecs.length ? `<div class="small muted">كمّل الأقسام اللي عليها ✗ (أضف مواد أو اختار "لا يوجد") حتى تكدر ترسل.</div>` : ''}
+      ${missingSecs.length ? `<div class="small muted">أكمل الأقسام المؤشرة بـ ✗ (أضف مواد أو اختر "لا يوجد") لتتمكن من الإرسال.</div>` : ''}
       <button class="btn block" id="sendBtn">${rep.status === 'submitted' ? 'تحديث الإرسال' : 'إرسال الموقف'}</button></div>` : ''}
   </main>`;
   app().querySelectorAll('[data-tab]').forEach(b => b.onclick = () => openReport(periodId, b.dataset.tab));
   if ($('#lflt')) $('#lflt').oninput = () => { const t = enDigits($('#lflt').value).trim().toLowerCase(); app().querySelectorAll('.lrow').forEach(r => r.classList.toggle('hidden', !!t && !r.textContent.toLowerCase().includes(t))); };
   app().querySelectorAll('[data-open]').forEach(r => r.onclick = () => lineDetails(secLines.find(l => l.id == r.dataset.open), editable, {
     edit: l => { closeSheet(); lineForm({ rep, period, section: cur, line: l, onSaved: () => openReport(periodId, cur) }); },
-    del: async l => { await q(db.from('report_lines').delete().eq('id', l.id)); closeSheet(); toast('انحذفت المادة'); openReport(periodId, cur); } }));
+    del: async l => { await q(db.from('report_lines').delete().eq('id', l.id)); closeSheet(); toast('حُذفت المادة'); openReport(periodId, cur); } }));
   const pack = { period, rep, lines, none };
   $('#prBtn').onclick = () => centrePrint(pack);
   if (!editable) return;
@@ -206,18 +206,18 @@ async function openReport(periodId, tab, editName) {
   app().querySelectorAll('[data-edit]').forEach(b => b.onclick = () => lineForm({ rep, period, section: cur, line: secLines.find(l => l.id == b.dataset.edit), onSaved: () => openReport(periodId, cur) }));
   app().querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
     if (b.dataset.confirm !== '1') { b.dataset.confirm = '1'; b.textContent = 'تأكيد الحذف؟'; b.style.background = 'var(--r2)'; return; }
-    try { await q(db.from('report_lines').delete().eq('id', b.dataset.del)); toast('انحذفت المادة'); openReport(periodId, cur); } catch (e) { toast(errMsg(e)); }
+    try { await q(db.from('report_lines').delete().eq('id', b.dataset.del)); toast('حُذفت المادة'); openReport(periodId, cur); } catch (e) { toast(errMsg(e)); }
   });
   $('#sendBtn').onclick = async () => {
-    if (missingSecs.length) { toast(`كمّل هالأقسام أولاً (أضف مواد أو اختار "لا يوجد"): ${missingSecs.map(s => s.title).join('، ')}`, 4500); openReport(periodId, missingSecs[0].key); return; }
-    openSheet(`<h2>تأكيد الإرسال</h2><p>متأكد تريد ترسل موقف ${esc(periodName(period))} لمسؤول الشعبة؟</p>
+    if (missingSecs.length) { toast(`أكمل هذه الأقسام أولاً (أضف مواد أو اختر "لا يوجد"): ${missingSecs.map(s => s.title).join('، ')}`, 4500); openReport(periodId, missingSecs[0].key); return; }
+    openSheet(`<h2>تأكيد الإرسال</h2><p>هل تريد إرسال موقف ${esc(periodName(period))} لمسؤول الشعبة؟</p>
       <div class="secst">${SECTIONS.map(s => `<span class="ok">${s.title}: ${counts[s.key] ? counts[s.key] + ' مادة' : 'لا يوجد'}</span>`).join('')}</div>
-      <div class="row sheet-acts"><button class="btn grow" id="cfSend">نعم، أرسل</button><button class="btn ghost" data-close>رجوع</button></div>`);
+      <div class="row sheet-acts"><button class="btn grow" id="cfSend">إرسال</button><button class="btn ghost" data-close>رجوع</button></div>`);
     $('#cfSend').onclick = async () => {
     $('#cfSend').disabled = true;
     try {
       await q(db.from('reports').update({ status: 'submitted', submitted_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', rep.id));
-      closeSheet(); toast('تم إرسال الموقف ✅'); openReport(periodId, cur);
+      closeSheet(); toast('تم إرسال الموقف'); openReport(periodId, cur);
     } catch (e) { $('#cfSend').disabled = false; toast(errMsg(e)); }
     };
   };
@@ -300,8 +300,8 @@ function lineCard(l, editable) {
 
 function requestItemForm(prefill) {
   openSheet(`<h2>طلب إضافة مادة للقائمة</h2>
-    <div class="small muted">يوصل الطلب لمسؤول شعبة الصيدلة، ولما يضيفها تكدر تختارها من القائمة.</div>
-    <label class="f">اسم المادة (بالإنكليزي مع التركيز)</label><input class="i ltr" id="rqN" value="${esc(prefill || '')}" placeholder="Paracetamol 500mg Tablet">
+    <div class="small muted">يصل الطلب إلى مسؤول شعبة الصيدلة، وبعد إضافتها يمكنك اختيارها من القائمة.</div>
+    <label class="f">اسم المادة (بالإنكليزية مع التركيز)</label><input class="i ltr" id="rqN" value="${esc(prefill || '')}" placeholder="Paracetamol 500mg Tablet">
     <label class="f">الشكل الصيدلاني</label><input class="i ltr" id="rqF" placeholder="tablet, syrup, ampoule...">
     <label class="f">ملاحظات (اختياري)</label><input class="i" id="rqT">
     <div id="rqE"></div>
@@ -310,7 +310,7 @@ function requestItemForm(prefill) {
     const name = $('#rqN').value.trim().replace(/\s+/g, ' ');
     if (name.length < 3) return $('#rqE').innerHTML = `<div class="err">اكتب اسم المادة.</div>`;
     $('#rqB').disabled = true;
-    try { await q(db.from('item_requests').insert({ centre_id: S.centre.id, name, form: $('#rqF').value.trim() || null, notes: $('#rqT').value.trim() || null })); closeSheet(); toast('انرسل الطلب لمسؤول الشعبة ✅', 3500); }
+    try { await q(db.from('item_requests').insert({ centre_id: S.centre.id, name, form: $('#rqF').value.trim() || null, notes: $('#rqT').value.trim() || null })); closeSheet(); toast('أُرسل الطلب إلى مسؤول الشعبة', 3500); }
     catch (e) { $('#rqB').disabled = false; $('#rqE').innerHTML = `<div class="err">${esc(errMsg(e))}</div>`; }
   };
 }
@@ -338,15 +338,15 @@ function lineForm({ rep, period, section, line, onSaved }) {
       return;
     }
     $('#fSave').disabled = true;
-    w.innerHTML = `<label class="f">ابحث عن المادة (اكتب أول حروف الاسم بالإنكليزي أو الرمز الوطني)</label><input class="i ltr" id="srch" placeholder="amox" autocomplete="off"><div class="results" id="res"></div>`;
+    w.innerHTML = `<label class="f">ابحث عن المادة (اكتب أول حروف الاسم بالإنكليزية أو الرمز الوطني)</label><input class="i ltr" id="srch" placeholder="amox" autocomplete="off"><div class="results" id="res"></div>`;
     const draw = () => {
       const t = enDigits($('#srch').value.trim()).toLowerCase().replace(/\s+/g, ' ');
       const words = t.split(' ').filter(Boolean);
       let list = S.items.filter(i => { const h = (i.name + ' ' + (i.code || '')).toLowerCase(); return words.every(w => h.includes(w)); });
       const total = list.length; list = list.slice(0, 40);
       $('#res').innerHTML = list.map(i => `<div class="res" data-id="${i.id}"><div class="nm">${esc(i.name)}</div><div class="cd"><span>الرمز الوطني: <bdi>${esc(i.code || '-')}</bdi></span><span>الشكل الصيدلاني: <bdi>${esc(i.unit || '-')}</bdi></span>${i.category === 'supply' ? '<span>مستلزمات</span>' : ''}</div></div>`).join('')
-        + (total > 40 ? `<div class="res muted small">${total - 40} نتيجة ثانية، اكتب حروف أكثر</div>` : '')
-        + `<div class="res reqlink" data-req="1">المادة مو موجودة بالقائمة؟ اطلب من مسؤول الشعبة إضافتها</div>`;
+        + (total > 40 ? `<div class="res muted small">${total - 40} نتيجة أخرى، اكتب حروفاً أكثر</div>` : '')
+        + `<div class="res reqlink" data-req="1">المادة غير موجودة في القائمة؟ اطلب من مسؤول الشعبة إضافتها</div>`;
       $('#res').querySelectorAll('[data-id]').forEach(el => el.onclick = () => { st.item = S.itemById[el.dataset.id]; renderPick(); renderFields(); });
       $('#res').querySelector('[data-req]').onclick = () => requestItemForm($('#srch').value.trim());
     };
@@ -358,7 +358,7 @@ function lineForm({ rep, period, section, line, onSaved }) {
     let h = '';
     if ((section === 'missing' || section === 'scarce') && st.item) {
       const need = S.needs[st.item.id];
-      h += need ? `<div class="kv" style="margin-top:10px"><span>احتياج المركز السنوي: <b>${fmtN(need)}</b></span><span>المطلوب لـ3 أشهر: <b>${fmtN(need / 4)}</b></span></div>` : `<div class="warn">ما مثبت احتياج سنوي لهالمادة لمركزكم. إذا تحتاجوها اكتب الكمية المطلوبة بالملاحظة.</div>`;
+      h += need ? `<div class="kv" style="margin-top:10px"><span>احتياج المركز السنوي: <b>${fmtN(need)}</b></span><span>المطلوب لـ3 أشهر: <b>${fmtN(need / 4)}</b></span></div>` : `<div class="warn">لا يوجد احتياج سنوي مثبت لهذه المادة في مركزكم. إذا كنتم تحتاجونها اكتبوا الكمية المطلوبة في الملاحظات.</div>`;
     }
     if (section === 'scarce') h += `<label class="f">الرصيد الحالي (اختياري)</label><input class="i" id="fQty" type="text" inputmode="decimal" autocomplete="off" value="${line?.qty ?? ''}">`;
     if (needsExpiry) {
@@ -372,7 +372,7 @@ function lineForm({ rep, period, section, line, onSaved }) {
     const choice = (id, key) => { const el = $('#' + id); if (!el) return; const paint = () => el.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === st[key])); el.querySelectorAll('button').forEach(b => b.onclick = () => { st[key] = b.dataset.v; paint(); }); paint(); };
     choice('sup', 'supplier'); choice('sts', 'status');
     if ($('#fExpM')) { const chk = () => { const v = expVal(); const m = v ? monthsUntil(v + '-01') : null;
-      $('#expWarn').innerHTML = v && section === 'near_expiry' && m > 9 ? `<div class="warn">تاريخ النفاذ بعد ${m} شهر، يعني مو قريبة نفاد (الحد 9 أشهر). تأكد من التاريخ.</div>` : v && m < 0 ? `<div class="err">هذه المادة منتهية الصلاحية.</div>` : ''; };
+      $('#expWarn').innerHTML = v && section === 'near_expiry' && m > 9 ? `<div class="warn">تاريخ النفاذ بعد ${m} شهراً، أي أنها ليست قريبة النفاد (الحد 9 أشهر). تأكد من التاريخ.</div>` : v && m < 0 ? `<div class="err">هذه المادة منتهية الصلاحية.</div>` : ''; };
       $('#fExpM').onchange = chk; $('#fExpY').onchange = chk; chk(); }
   };
   renderPick(); renderFields();
@@ -383,7 +383,7 @@ function lineForm({ rep, period, section, line, onSaved }) {
     if (st.item) { row.item_id = st.item.id; row.item_name = st.item.name; row.unit = st.item.unit; }
     else { row.item_id = null; row.item_name = line.item_name; row.unit = line.unit; }
     row.qty = $('#fQty') ? toNum($('#fQty').value) : null;
-    if (row.qty !== null && (isNaN(row.qty) || row.qty < 0)) return err('الكمية لازم تكون رقم صحيح (تكدر تكتبها بالعربي أو الانكليزي).');
+    if (row.qty !== null && (isNaN(row.qty) || row.qty < 0)) return err('يجب أن تكون الكمية رقماً صحيحاً (بالأرقام العربية أو الإنكليزية).');
     if (needsExpiry) {
       const ev = expVal(); if (!ev) return err('اختر شهر وسنة النفاذ.');
       if (row.qty === null || !(row.qty > 0)) return err('اكتب الكمية.');
@@ -399,7 +399,7 @@ function lineForm({ rep, period, section, line, onSaved }) {
       const upd = { updated_at: new Date().toISOString() };
       if ((rep.none_sections || []).includes(section)) upd.none_sections = rep.none_sections.filter(x => x !== section);
       await db.from('reports').update(upd).eq('id', rep.id);
-      closeSheet(); toast('انحفظت ✅'); onSaved();
+      closeSheet(); toast('حُفظت المادة'); onSaved();
     } catch (e) { $('#fSave').disabled = false; err(errMsg(e)); }
   };
 }
@@ -416,7 +416,7 @@ async function adminHome() {
   app().innerHTML = adminHeader() + `<main>
     <div class="tabs">${tabs.map(([k, t]) => `<button class="tab ${A.tab === k ? 'on' : ''}" data-at="${k}">${t}</button>`).join('')}</div>
     ${(A.tab === 'status' || A.tab === 'tables') ? `<div class="row" style="margin-bottom:10px"><select class="i" id="perSel">${S.periods.map(p => `<option value="${p.id}" ${p.id === A.periodId ? 'selected' : ''}>الموقف الشهري - ${esc(periodName(p))}${p.is_open ? '' : ' (مغلق)'}</option>`).join('')}</select></div>` : ''}
-    ${pendN && A.tab !== 'requests' ? `<div class="warn" style="margin:0 0 10px;cursor:pointer" id="pendBn">أكو ${pendN} طلب إضافة مادة من المراكز ينتظر موافقتك. اضغط هنا.</div>` : ''}
+    ${pendN && A.tab !== 'requests' ? `<div class="warn" style="margin:0 0 10px;cursor:pointer" id="pendBn">أكو ${pendN} طلب إضافة مادة من المراكز بانتظار موافقتك. اضغط هنا.</div>` : ''}
     <div id="aBody"><div class="center muted pad">جارِ التحميل…</div></div></main>`;
   $('#hOut').onclick = logout;
   if ($('#pendBn')) $('#pendBn').onclick = () => { A.tab = 'requests'; adminHome(); };
@@ -442,7 +442,7 @@ async function loadPeriodData(pid) {
 
 async function adminStatus() {
   const p = S.periods.find(x => x.id === A.periodId);
-  if (!p) { $('#aBody').innerHTML = `<div class="card muted center">ماكو أشهر بعد. روح لتبويب الأشهر وافتح شهر جديد.</div>`; return; }
+  if (!p) { $('#aBody').innerHTML = `<div class="card muted center">لا توجد أشهر بعد. افتح شهراً جديداً من تبويب الأشهر.</div>`; return; }
   const { reps, lines } = await loadPeriodData(p.id);
   const byC = Object.fromEntries(reps.map(r => [r.centre_id, r]));
   const late = p.deadline && new Date() > new Date(p.deadline + 'T23:59:59');
@@ -450,7 +450,7 @@ async function adminStatus() {
   const dr = S.centres.filter(c => byC[c.id] && byC[c.id].status !== 'submitted').length;
   const no = S.centres.length - sub - dr;
   $('#aBody').innerHTML = `
-    <div class="stats"><div class="stat"><div class="n" style="color:var(--g)">${sub}</div><div class="l">أرسلوا</div></div><div class="stat"><div class="n" style="color:var(--y)">${dr}</div><div class="l">مسودة</div></div><div class="stat"><div class="n" style="color:var(--r)">${no}</div><div class="l">ما بدوا</div></div></div>
+    <div class="stats"><div class="stat"><div class="n" style="color:var(--g)">${sub}</div><div class="l">أرسلوا</div></div><div class="stat"><div class="n" style="color:var(--y)">${dr}</div><div class="l">مسودة</div></div><div class="stat"><div class="n" style="color:var(--r)">${no}</div><div class="l">لم يبدؤوا</div></div></div>
     <div class="small muted" style="margin:0 2px 8px">${p.is_open ? 'الشهر مفتوح' : 'الشهر مغلق'}${p.deadline ? ' · آخر موعد: ' + fmtDate(p.deadline) : ''}${late && p.is_open ? ' · <b style="color:var(--r)">انتهى الموعد</b>' : ''}</div>
     <div class="card" style="padding:4px 12px">${S.centres.map(c => { const r = byC[c.id]; const n = r ? lines.filter(l => l.report_id === r.id).length : 0;
       const b = r?.status === 'submitted' ? `<span class="badge b-ok">أرسل ${fmtDate(r.submitted_at)}</span>` : r ? `<span class="badge b-dr">مسودة</span>` : `<span class="badge b-no">${late ? 'متأخر' : 'لم يُرسل'}</span>`;
@@ -462,10 +462,10 @@ function adminCentreReport(p, cid, rep, lines) {
   const c = S.centres.find(x => x.id === cid);
   const mine = rep ? lines.filter(l => l.report_id === rep.id) : [];
   const saveNeeds = S.needs; S.needs = S.needsAll[cid] || {};
-  const body = SECTIONS.map(s => { const ls = mine.filter(l => l.section === s.key); return `<h3 style="margin:14px 0 8px">${s.full} (${ls.length})</h3>` + (ls.length ? ls.map(l => lineCard(l, false)).join('') : (rep?.none_sections || []).includes(s.key) ? `<div class="nonebox">✓ ${esc(s.none)}</div>` : `<div class="small muted">ما تعبّأ</div>`); }).join('');
+  const body = SECTIONS.map(s => { const ls = mine.filter(l => l.section === s.key); return `<h3 style="margin:14px 0 8px">${s.full} (${ls.length})</h3>` + (ls.length ? ls.map(l => lineCard(l, false)).join('') : (rep?.none_sections || []).includes(s.key) ? `<div class="nonebox">✓ ${esc(s.none)}</div>` : `<div class="small muted">لم يُعبّأ</div>`); }).join('');
   S.needs = saveNeeds;
   openSheet(`<div class="row"><h2 class="grow">${esc(c.name)} - ${esc(periodName(p))}</h2><button class="btn sm ghost" data-close>إغلاق</button></div>
-    <div class="small muted">${rep ? (rep.status === 'submitted' ? 'أرسل بتاريخ ' + fmtDate(rep.submitted_at) : 'مسودة (ما أرسل بعد)') : 'ما بدأ بالموقف'}${rep?.filled_by ? ' · ' + esc(rep.filled_by) : ''}</div>${body}`);
+    <div class="small muted">${rep ? (rep.status === 'submitted' ? 'أرسل بتاريخ ' + fmtDate(rep.submitted_at) : 'مسودة (لم يُرسل بعد)') : 'لم يبدأ بالموقف'}${rep?.filled_by ? ' · ' + esc(rep.filled_by) : ''}</div>${body}`);
 }
 
 /* Aggregation */
@@ -500,7 +500,7 @@ function aggregate(section, lines) {
 async function adminTables() {
   theme(SEC[A.section]);
   const p = S.periods.find(x => x.id === A.periodId);
-  if (!p) { $('#aBody').innerHTML = `<div class="card muted center">ماكو أشهر بعد.</div>`; return; }
+  if (!p) { $('#aBody').innerHTML = `<div class="card muted center">لا توجد أشهر بعد.</div>`; return; }
   const { reps, lines } = await loadPeriodData(p.id);
   A.data = { p, reps, lines };
   const counts = Object.fromEntries(SECTIONS.map(s => [s.key, aggregate(s.key, lines).body.length]));
@@ -508,9 +508,9 @@ async function adminTables() {
   const nameIdx = head.indexOf('اسم المادة');
   const totIdx = A.section === 'near_expiry' || A.section === 'surplus' ? head.indexOf('الكمية') : -1;
   $('#aBody').innerHTML = `
-    <div class="row wrap" style="margin-bottom:10px"><button class="btn" id="xlsBtn">⬇️ تنزيل ملف إكسل (كل الشيتات)</button><span class="small muted">يشمل المراكز اللي أرسلت والمسودات. المسودات تنعلم بشيت التسليم.</span></div>
+    <div class="row wrap" style="margin-bottom:10px"><button class="btn" id="xlsBtn">⬇️ تنزيل ملف إكسل (كل الشيتات)</button><span class="small muted">يشمل المراكز التي أرسلت والمسودات، وتُميّز المسودات في شيت التسليم.</span></div>
     <div class="tabs">${SECTIONS.map(s => `<button class="tab ${s.key === A.section ? 'on' : ''}" style="--sc:${s.c}" data-sec="${s.key}">${s.title}<span class="cnt">${counts[s.key]}</span></button>`).join('')}</div>
-    ${body.length ? `<div class="tblwrap"><table class="t"><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${body.map(r => `<tr>${r.map((v, i) => `<td class="${i === nameIdx ? 'nm' : ''}${i === totIdx ? ' tot' : ''}">${esc(typeof v === 'number' ? fmtN(v) : v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : `<div class="card muted center">ماكو مواد بهالقسم لهذا الشهر.</div>`}`;
+    ${body.length ? `<div class="tblwrap"><table class="t"><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${body.map(r => `<tr>${r.map((v, i) => `<td class="${i === nameIdx ? 'nm' : ''}${i === totIdx ? ' tot' : ''}">${esc(typeof v === 'number' ? fmtN(v) : v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : `<div class="card muted center">لا توجد مواد في هذا القسم لهذا الشهر.</div>`}`;
   $('#aBody').querySelectorAll('[data-sec]').forEach(b => b.onclick = () => { A.section = b.dataset.sec; adminTables(); });
   $('#xlsBtn').onclick = () => exportExcel(A.data);
 }
@@ -547,7 +547,7 @@ async function adminRequests() {
       <div style="width:130px"><label class="f">النوع</label><select class="i" data-f="cat"><option value="drug">دواء</option><option value="supply">مستلزمات</option></select></div></div>
       <div class="row" style="margin-top:12px"><button class="btn grow" data-add="${r.id}">إضافة للقائمة</button><button class="btn ghostred" data-rej="${r.id}">رفض</button></div></div>`;
   const dc = r => `<div class="centre-row" style="cursor:default"><div class="grow"><b class="ltr">${esc(r.name)}</b><div class="small muted">م ص ${esc(cName(r.centre_id))} · ${fmtDate(r.created_at)}</div></div>${r.status === 'added' ? '<span class="badge b-ok">أضيفت</span>' : '<span class="badge b-no">مرفوض</span>'}</div>`;
-  $('#aBody').innerHTML = (pend.length ? pend.map(pc).join('') : `<div class="card muted center">ماكو طلبات جديدة.</div>`)
+  $('#aBody').innerHTML = (pend.length ? pend.map(pc).join('') : `<div class="card muted center">لا توجد طلبات جديدة.</div>`)
     + (done.length ? `<h3 style="margin:16px 2px 8px" class="muted">الطلبات السابقة</h3><div class="card" style="padding:4px 12px">${done.map(dc).join('')}</div>` : '');
   $('#aBody').querySelectorAll('[data-add]').forEach(b => b.onclick = async () => {
     const card = b.closest('[data-rq]'); const v = f => card.querySelector(`[data-f="${f}"]`).value.trim();
@@ -556,12 +556,12 @@ async function adminRequests() {
     try {
       const it = await q(db.from('items').insert({ code: v('code') || null, name: v('name'), unit: v('unit') || null, category: v('cat') }).select().single());
       await q(db.from('item_requests').update({ status: 'added', item_id: it.id, handled_at: new Date().toISOString() }).eq('id', b.dataset.add));
-      S.items.push(it); S.itemById[it.id] = it; toast('انضافت المادة للقائمة ✅'); adminHome();
+      S.items.push(it); S.itemById[it.id] = it; toast('أُضيفت المادة إلى القائمة'); adminHome();
     } catch (e) { b.disabled = false; toast(errMsg(e)); }
   });
   $('#aBody').querySelectorAll('[data-rej]').forEach(b => b.onclick = async () => {
     if (b.dataset.c !== '1') { b.dataset.c = '1'; b.textContent = 'تأكيد الرفض؟'; return; }
-    try { await q(db.from('item_requests').update({ status: 'rejected', handled_at: new Date().toISOString() }).eq('id', b.dataset.rej)); toast('انرفض الطلب'); adminHome(); } catch (e) { toast(errMsg(e)); }
+    try { await q(db.from('item_requests').update({ status: 'rejected', handled_at: new Date().toISOString() }).eq('id', b.dataset.rej)); toast('رُفض الطلب'); adminHome(); } catch (e) { toast(errMsg(e)); }
   });
 }
 
@@ -575,24 +575,24 @@ function adminPeriods() {
       <div id="npE"></div><div style="height:12px"></div><button class="btn block" id="npB">فتح الشهر للمراكز</button></div>
     <h3 style="margin:16px 2px 8px">الأشهر</h3>
     ${S.periods.map(p => `<div class="card"><div class="row"><div class="grow"><b>الموقف الشهري - ${esc(periodName(p))}</b><div class="small muted">${p.deadline ? 'آخر موعد: ' + fmtDate(p.deadline) : 'بدون موعد'}</div></div>${p.is_open ? '<span class="badge b-ok">مفتوح</span>' : '<span class="badge b-no">مغلق</span>'}</div>
-      <div class="row" style="margin-top:10px"><input class="i grow" type="date" data-dl="${p.id}" value="${p.deadline || ''}"><button class="btn sm light" data-sdl="${p.id}">حفظ الموعد</button><button class="btn sm ${p.is_open ? 'red' : ''}" data-tg="${p.id}">${p.is_open ? 'قفل الشهر' : 'إعادة فتح'}</button></div></div>`).join('') || '<div class="card muted center">ماكو أشهر.</div>'}`;
+      <div class="row" style="margin-top:10px"><input class="i grow" type="date" data-dl="${p.id}" value="${p.deadline || ''}"><button class="btn sm light" data-sdl="${p.id}">حفظ الموعد</button><button class="btn sm ${p.is_open ? 'red' : ''}" data-tg="${p.id}">${p.is_open ? 'إغلاق الشهر' : 'إعادة فتح'}</button></div></div>`).join('') || '<div class="card muted center">لا توجد أشهر.</div>'}`;
   $('#npB').onclick = async () => {
     const row = { month: Number($('#npM').value), year: toNum($('#npY').value), deadline: $('#npD').value || null, is_open: true };
-    try { const p = await q(db.from('periods').insert(row).select().single()); S.periods.unshift(p); S.periods.sort((a, b) => b.year - a.year || b.month - a.month); A.periodId = p.id; toast('انفتح الشهر للمراكز ✅'); adminHome(); }
-    catch (e) { $('#npE').innerHTML = `<div class="err">${/duplicate/.test(e.message) ? 'هذا الشهر مفتوح من قبل.' : esc(errMsg(e))}</div>`; }
+    try { const p = await q(db.from('periods').insert(row).select().single()); S.periods.unshift(p); S.periods.sort((a, b) => b.year - a.year || b.month - a.month); A.periodId = p.id; toast('فُتح الشهر للمراكز'); adminHome(); }
+    catch (e) { $('#npE').innerHTML = `<div class="err">${/duplicate/.test(e.message) ? 'هذا الشهر مفتوح مسبقاً.' : esc(errMsg(e))}</div>`; }
   };
-  $('#aBody').querySelectorAll('[data-sdl]').forEach(b => b.onclick = async () => { const id = Number(b.dataset.sdl); const v = $(`[data-dl="${id}"]`).value || null; await q(db.from('periods').update({ deadline: v }).eq('id', id)); S.periods.find(p => p.id === id).deadline = v; toast('انحفظ الموعد'); adminHome(); });
+  $('#aBody').querySelectorAll('[data-sdl]').forEach(b => b.onclick = async () => { const id = Number(b.dataset.sdl); const v = $(`[data-dl="${id}"]`).value || null; await q(db.from('periods').update({ deadline: v }).eq('id', id)); S.periods.find(p => p.id === id).deadline = v; toast('حُفظ الموعد'); adminHome(); });
   $('#aBody').querySelectorAll('[data-tg]').forEach(b => b.onclick = async () => { const id = Number(b.dataset.tg); const p = S.periods.find(x => x.id === id);
-    if (p.is_open && b.dataset.c !== '1') { b.dataset.c = '1'; b.textContent = 'متأكد؟ المراكز ما تكدر تعدل'; return; }
-    await q(db.from('periods').update({ is_open: !p.is_open }).eq('id', id)); p.is_open = !p.is_open; toast(p.is_open ? 'انفتح الشهر' : 'انقفل الشهر'); adminHome(); });
+    if (p.is_open && b.dataset.c !== '1') { b.dataset.c = '1'; b.textContent = 'تأكيد؟ لن تتمكن المراكز من التعديل'; return; }
+    await q(db.from('periods').update({ is_open: !p.is_open }).eq('id', id)); p.is_open = !p.is_open; toast(p.is_open ? 'فُتح الشهر' : 'أُغلق الشهر'); adminHome(); });
 }
 
 function adminAccounts() {
-  $('#aBody').innerHTML = `<div class="small muted" style="margin:0 2px 10px">كل مركز يدخل باختيار اسمه من القائمة وكتابة الباسوورد. إذا مركز نسى الباسوورد أو تغيّر الموظف، اكتب باسوورد جديد (6 أرقام أو أكثر) واضغط تغيير.</div>
-    <div class="card" style="padding:4px 12px">${S.centres.map(c => `<div class="centre-row" style="cursor:default"><b class="grow">${esc(c.name)}</b><input class="i" style="width:130px" inputmode="numeric" placeholder="باسوورد جديد" data-pw="${c.id}"><button class="btn sm" data-spw="${c.id}">تغيير</button></div>`).join('')}</div>`;
+  $('#aBody').innerHTML = `<div class="small muted" style="margin:0 2px 10px">يدخل كل مركز باختيار اسمه من القائمة وكتابة كلمة المرور. إذا نسي المركز كلمة المرور أو تغيّر الموظف، اكتب كلمة مرور جديدة (6 أرقام أو أكثر) واضغط تغيير.</div>
+    <div class="card" style="padding:4px 12px">${S.centres.map(c => `<div class="centre-row" style="cursor:default"><b class="grow">${esc(c.name)}</b><input class="i" style="width:130px" inputmode="numeric" placeholder="كلمة مرور جديدة" data-pw="${c.id}"><button class="btn sm" data-spw="${c.id}">تغيير</button></div>`).join('')}</div>`;
   $('#aBody').querySelectorAll('[data-spw]').forEach(b => b.onclick = async () => { const id = Number(b.dataset.spw); const v = enDigits($(`[data-pw="${id}"]`).value.trim());
-    if (v.length < 6) return toast('الباسوورد لازم 6 أرقام أو أكثر');
-    try { await q(db.rpc('admin_set_password', { p_centre: id, p_password: v })); toast('تغيّر الباسوورد ✅'); $(`[data-pw="${id}"]`).value = ''; } catch (e) { toast(errMsg(e)); } });
+    if (v.length < 6) return toast('يجب أن تكون كلمة المرور 6 أرقام أو أكثر');
+    try { await q(db.rpc('admin_set_password', { p_centre: id, p_password: v })); toast('تم تغيير كلمة المرور'); $(`[data-pw="${id}"]`).value = ''; } catch (e) { toast(errMsg(e)); } });
 }
 
 boot();
