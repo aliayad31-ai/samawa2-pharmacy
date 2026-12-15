@@ -42,3 +42,13 @@ main{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
 .pdfdoc th{background:#eee}
 .pdfdoc .pnone{border:1px solid #444;padding:6px;font-size:12px}
 .pdfdoc .psign{display:flex;justify-content:space-around;margin-top:40px;font-size:13px}
+
+/* معاينة الموقف */
+.pview{position:fixed;inset:0;z-index:25;background:#525659;display:flex;flex-direction:column}
+.pvbar{display:flex;align-items:center;gap:8px;background:#fff;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));border-bottom:1px solid var(--line)}
+.pvbar b{font-size:15px}
+.pvbody{flex:1;overflow:auto;overscroll-behavior:contain;padding:14px 10px max(20px,env(safe-area-inset-bottom))}
+.pvbody .pad{color:#fff}
+.pvpage{background:#fff;max-width:1000px;margin:0 auto;box-shadow:0 2px 8px rgba(0,0,0,.35);aspect-ratio:297/210;padding:2.7%}
+.pvpage img{width:100%;display:block}
+.pvno{text-align:center;color:#e0e0e0;font-size:12px;margin:6px 0 14px}

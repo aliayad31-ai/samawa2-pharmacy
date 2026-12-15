@@ -21,6 +21,7 @@ const NAVI = {
   requests: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
   periods: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
   accounts: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  view: '<path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/>',
   pdf: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/>',
 };
 const ic = n => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAVI[n] || ''}</svg>`;
@@ -303,9 +304,8 @@ async function loadPack(period) {
   return { period, rep, lines, none: new Set(rep.none_sections || []) };
 }
 function loadScript(src) { return new Promise((ok, no) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = () => no(new Error('تعذّر تحميل أداة PDF. تأكد من الإنترنت وأعد المحاولة.')); document.head.appendChild(el); }); }
-async function downloadPdf(pack) {
+async function renderPages(pack) {
   await loadScript('https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js');
-  await loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');
   const wrap = document.createElement('div'); wrap.className = 'pdfwrap';
   wrap.innerHTML = `<div class="pdfdoc">${printHtml(pack)}</div>`; document.body.appendChild(wrap);
   const doc = wrap.firstChild;
@@ -313,24 +313,43 @@ async function downloadPdf(pack) {
     await document.fonts.ready;
     const W = doc.offsetWidth, H = doc.offsetHeight, ratio = 2;
     const canvas = await htmlToImage.toCanvas(doc, { pixelRatio: ratio, backgroundColor: '#ffffff' });
-    // نقاط القطع: بين الصفوف والعناوين حتى ما ينقص صف بين صفحتين
+    // نقاط القطع: بين الصفوف والعناوين حتى ما ينقسم صف بين صفحتين
     const top0 = doc.getBoundingClientRect().top;
     const stops = [...doc.querySelectorAll('h1,h2,tr,.pnone,.psign')].map(e => e.getBoundingClientRect().top - top0).concat([H]);
-    const pdf = new jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
-    const mm = 8, pw = 297 - mm * 2, ph = 210 - mm * 2, pagePx = W * ph / pw;
-    let y = 0, first = true;
+    const pw = 297 - 16, ph = 210 - 16, pagePx = W * ph / pw, pages = [];
+    let y = 0;
     while (y < H - 1) {
       let end = Math.min(y + pagePx, H);
       if (end < H) { const c = stops.filter(t => t > y + 20 && t <= end); if (c.length) end = c[c.length - 1]; }
       const part = document.createElement('canvas'); part.width = canvas.width; part.height = Math.ceil((end - y) * ratio);
       const g = part.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, part.width, part.height);
       g.drawImage(canvas, 0, Math.floor(y * ratio), canvas.width, part.height, 0, 0, canvas.width, part.height);
-      if (!first) pdf.addPage(); first = false;
-      pdf.addImage(part.toDataURL('image/jpeg', 0.92), 'JPEG', mm, mm, pw, (end - y) * pw / W);
+      pages.push({ url: part.toDataURL('image/jpeg', 0.92), hMm: (end - y) * pw / W });
       y = end;
     }
-    pdf.save(`موقف ${S.centre.name} - ${periodName(pack.period)}.pdf`);
+    return pages;
   } finally { wrap.remove(); }
+}
+async function downloadPdf(pack, pages) {
+  await loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');
+  pages = pages || await renderPages(pack);
+  const pdf = new jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
+  pages.forEach((p, i) => { if (i) pdf.addPage(); pdf.addImage(p.url, 'JPEG', 8, 8, 281, p.hMm); });
+  pdf.save(`موقف ${S.centre.name} - ${periodName(pack.period)}.pdf`);
+}
+async function previewPdf(pack) {
+  const v = document.createElement('div'); v.className = 'pview';
+  v.innerHTML = `<div class="pvbar"><button class="btn sm ghost" data-pv="close">إغلاق</button><b class="grow">معاينة الموقف</b><button class="btn sm light" data-pv="print">طباعة</button><button class="btn sm" data-pv="pdf">تنزيل PDF</button></div><div class="pvbody"><div class="center muted pad">جارِ تجهيز المعاينة…</div></div>`;
+  document.body.appendChild(v); document.body.style.overflow = 'hidden';
+  const close = () => { v.remove(); document.body.style.overflow = ''; };
+  let pages = null;
+  v.querySelector('[data-pv="close"]').onclick = close;
+  v.querySelector('[data-pv="print"]').onclick = () => { close(); centrePrint(pack); };
+  v.querySelector('[data-pv="pdf"]').onclick = async e => { const b = e.currentTarget; b.disabled = true; try { await downloadPdf(pack, pages); toast('تم تنزيل الملف'); } catch (er) { toast(errMsg(er), 4000); } b.disabled = false; };
+  try {
+    pages = await renderPages(pack);
+    v.querySelector('.pvbody').innerHTML = pages.map((p, i) => `<div class="pvpage"><img src="${p.url}" alt="الصفحة ${i + 1}"></div><div class="pvno">صفحة ${i + 1} من ${pages.length}</div>`).join('');
+  } catch (e) { v.querySelector('.pvbody').innerHTML = `<div class="err">${esc(errMsg(e))}</div>`; }
 }
 async function centrePrintPage(pid) {
   theme(null);
@@ -345,6 +364,8 @@ async function centrePrintPage(pid) {
     <div style="height:14px"></div>
     ${pack ? `<div class="card">
       <div class="small muted" style="margin-bottom:12px">معد الموقف: <b>${esc(pack.rep.filled_by || '-')}</b> · ${pack.rep.status === 'submitted' ? 'مُرسل' : 'مسودة'} · ${pack.lines.length ? nItems(pack.lines.length) : 'لا توجد مواد'}</div>
+      <button class="btn ghost block bigopt" id="ppView">${ic('view')}<span><b>معاينة الموقف</b><small>عرض الموقف كاملاً كما سيظهر في الطباعة وملف PDF</small></span></button>
+      <div style="height:10px"></div>
       <button class="btn block bigopt" id="ppPrint">${ic('print')}<span><b>طباعة</b><small>تفتح نافذة الطباعة، ويمكن منها الحفظ كملف PDF</small></span></button>
       <div style="height:10px"></div>
       <button class="btn light block bigopt" id="ppPdf">${ic('pdf')}<span><b>تنزيل ملف PDF</b><small>يُحفظ الملف على الهاتف لإرساله أو الاحتفاظ به</small></span></button>
@@ -352,6 +373,7 @@ async function centrePrintPage(pid) {
   $('#ppSel').onchange = e => centrePrintPage(Number(e.target.value));
   if (!pack) return;
   $('#ppPrint').onclick = () => centrePrint(pack);
+  $('#ppView').onclick = () => previewPdf(pack);
   $('#ppPdf').onclick = async () => { const b = $('#ppPdf'); b.disabled = true; toast('جارِ تجهيز الملف…'); try { await downloadPdf(pack); toast('تم تنزيل الملف'); } catch (e) { toast(errMsg(e), 4000); } b.disabled = false; };
 }
 function infoGrid(pairs) {
