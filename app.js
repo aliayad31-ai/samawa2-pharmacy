@@ -12,6 +12,26 @@ const SECTIONS = [
   { key: 'near_expiry', title: 'قريبة نفاد', c: '#6b46c1', bg: '#f2eefb', full: 'المواد القريبة النفاد', none: 'لا توجد مواد قريبة النفاد', hint: 'المواد التي تنتهي صلاحيتها خلال 9 أشهر أو أقل.' },
   { key: 'surplus', title: 'فائض', c: '#2b6cb0', bg: '#eaf2fb', full: 'المواد الفائضة', none: 'لا توجد مواد فائضة', hint: 'الكمية الزائدة عن حاجة المركز.' },
 ];
+const NAVI = {
+  report: '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M9 12h6"/><path d="M9 16h6"/>',
+  print: '<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/>',
+  hist: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+  status: '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
+  tables: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M12 3v18"/>',
+  requests: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+  periods: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
+  accounts: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  view: '<path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/>',
+  pdf: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/>',
+};
+const ic = n => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAVI[n] || ''}</svg>`;
+function bottomNav(items, active) {
+  return `<nav class="bnav" aria-label="القائمة"><div class="in">${items.map(([k, t, dot]) => `<button class="${k === active ? 'on' : ''}" data-nav="${k}" ${k === active ? 'aria-current="page"' : ''}><span class="ib">${ic(k)}${dot ? `<span class="dot">${dot}</span>` : ''}</span><span>${t}</span></button>`).join('')}</div></nav>`;
+}
+const CNAV = [['report', 'إعداد الموقف'], ['print', 'طباعة الموقف'], ['hist', 'سجل المواقف']];
+function bindCentreNav() { app().querySelectorAll('[data-nav]').forEach(b => b.onclick = () => ({ report: centreStart, print: centrePrintPage, hist: centreHistory })[b.dataset.nav]()); }
+const curPeriod = () => S.periods.find(p => p.is_open);
+const editingSubmitted = new Set();
 const SEC = Object.fromEntries(SECTIONS.map(s => [s.key, s]));
 const MONTHS = ['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];
 
@@ -93,7 +113,7 @@ async function afterLogin() {
   S.centre = centres.find(c => c.id === prof.centre_id);
   const needs = await q(db.from('centre_needs').select('item_id,annual_need').eq('centre_id', prof.centre_id));
   S.needs = Object.fromEntries(needs.map(n => [n.item_id, Number(n.annual_need)]));
-  centreHome();
+  centreStart();
 }
 
 async function loadAllNeeds() {
@@ -108,20 +128,28 @@ function centreHeader(sub, back) {
 }
 function bindHeader(backFn) { $('#hOut').onclick = logout; if (backFn && $('#hBack')) $('#hBack').onclick = backFn; }
 
-async function centreHome() {
+async function centreStart() {
+  theme(null);
+  const p = curPeriod();
+  if (p) return openReport(p.id);
+  app().innerHTML = centreHeader() + `<main><div class="card muted center">لا يوجد موقف مفتوح حالياً. ستجد المواقف السابقة في "سجل المواقف".</div></main>` + bottomNav(CNAV, 'report');
+  bindHeader(); bindCentreNav();
+}
+const centreHome = centreHistory;
+async function centreHistory() {
   theme(null);
   const [reps, reqs] = await Promise.all([q(db.from('reports').select('id,period_id,status,submitted_at').eq('centre_id', S.centre.id)), q(db.from('item_requests').select('*').eq('centre_id', S.centre.id).order('created_at', { ascending: false }).limit(10))]);
   const reqB = r => r.status === 'added' ? '<span class="badge b-ok">أُضيفت للقائمة</span>' : r.status === 'rejected' ? '<span class="badge b-no">مرفوض</span>' : '<span class="badge b-dr">قيد المراجعة</span>';
   const byP = Object.fromEntries(reps.map(r => [r.period_id, r]));
-  const open = S.periods.filter(p => p.is_open), closed = S.periods.filter(p => !p.is_open);
+  const hist = S.periods.filter(p => byP[p.id]);
   const card = p => { const r = byP[p.id]; const st = r?.status === 'submitted' ? `<span class="badge b-ok">تم الإرسال ✅</span>` : r ? `<span class="badge b-dr">مسودة</span>` : `<span class="badge b-no">لم يُرسل</span>`;
-    return `<div class="card row" data-p="${p.id}" style="cursor:pointer"><div class="grow"><h3>الموقف الشهري - ${esc(periodName(p))}</h3><div class="small muted">${p.is_open ? (p.deadline ? 'آخر موعد للتسليم: ' + fmtDate(p.deadline) : 'مفتوح') : 'مغلق'}</div></div>${st}</div>`; };
+    return `<div class="card row" data-p="${p.id}" style="cursor:pointer"><div class="grow"><h3>الموقف الشهري - ${esc(periodName(p))}</h3><div class="small muted">${r?.status === 'submitted' ? 'تاريخ الإرسال: ' + fmtDate(r.submitted_at) : (p.is_open ? 'لم يُرسل بعد' : 'لم يُرسل')}${p.is_open ? ' · الشهر الحالي' : ''}</div></div>${st}</div>`; };
   app().innerHTML = centreHeader() + `<main>
-    ${open.length ? `<h3 style="margin:6px 2px 10px">المطلوب منكم</h3>` + open.map(card).join('') : `<div class="card muted center">لا يوجد موقف مفتوح حالياً.</div>`}
-    ${closed.length ? `<h3 style="margin:18px 2px 10px" class="muted">المواقف السابقة</h3>` + closed.map(card).join('') : ''}
+    <h3 style="margin:6px 2px 10px">سجل المواقف</h3>
+    ${hist.length ? hist.map(card).join('') : `<div class="card muted center">لا توجد مواقف سابقة بعد.</div>`}
     ${reqs.length ? `<h3 style="margin:18px 2px 10px" class="muted">طلبات إضافة المواد</h3><div class="card" style="padding:4px 12px">${reqs.map(r => `<div class="centre-row" style="cursor:default"><div class="grow"><b class="ltr">${esc(r.name)}</b><div class="small muted">${fmtDate(r.created_at)}</div></div>${reqB(r)}</div>`).join('')}</div>` : ''}
-  </main>`;
-  bindHeader();
+  </main>` + bottomNav(CNAV, 'hist');
+  bindHeader(); bindCentreNav();
   app().querySelectorAll('[data-p]').forEach(el => el.onclick = () => openReport(Number(el.dataset.p)));
 }
 
@@ -133,8 +161,9 @@ async function ensureReport(period) {
 
 async function openReport(periodId, tab, editName) {
   const period = S.periods.find(p => p.id === periodId);
-  app().innerHTML = centreHeader(`الموقف الشهري - ${periodName(period)}`, true) + `<main><div class="center muted pad">جارِ التحميل…</div></main>`;
-  bindHeader(centreHome);
+  const navK = period.is_open ? 'report' : 'hist';
+  app().innerHTML = centreHeader(`الموقف الشهري - ${periodName(period)}`, !period.is_open) + `<main><div class="center muted pad">جارِ التحميل…</div></main>` + bottomNav(CNAV, navK);
+  bindHeader(centreHistory); bindCentreNav();
   let rep;
   try { rep = await ensureReport(period); } catch (e) { return $('main').innerHTML = `<div class="err">${esc(errMsg(e))}</div>`; }
   if (!rep) { $('main').innerHTML = `<div class="card muted center">هذا الشهر مغلق ولم يُرسل موقف.</div>`; return; }
@@ -158,6 +187,14 @@ async function openReport(periodId, tab, editName) {
     return;
   }
 
+  if (editable && rep.status === 'submitted' && !editingSubmitted.has(rep.id)) {
+    $('main').innerHTML = `<div class="card center sentcard"><div class="big">✅</div><h3>تم إرسال موقف ${esc(periodName(period))}</h3>
+      <div class="muted">تاريخ الإرسال: ${fmtDate(rep.submitted_at)}</div>
+      <div class="small muted" style="margin:10px 0 16px">إذا تريد إضافة أو تعديل مواد، اضغط "تحديث الإرسال"، ثم أعد الإرسال بعد التعديل.</div>
+      <button class="btn block" id="updSend">تحديث الإرسال</button></div>`;
+    $('#updSend').onclick = () => { editingSubmitted.add(rep.id); openReport(periodId, tab); };
+    return;
+  }
   const lines = await q(db.from('report_lines').select('*').eq('report_id', rep.id).order('created_at'));
   const none = new Set(rep.none_sections || []);
   const cur = tab || 'missing';
@@ -174,8 +211,7 @@ async function openReport(periodId, tab, editName) {
   $('main').innerHTML = `
     ${rep.status === 'submitted' ? `<div class="okbox">تم إرسال الموقف بتاريخ ${fmtDate(rep.submitted_at)}.${editable ? ' يمكنك التعديل حتى إغلاق الشهر، ويصل التعديل تلقائياً.' : ''}</div>` : ''}
     ${!editable ? `<div class="warn" style="margin-bottom:10px">هذا الشهر مغلق، يمكنك عرض الموقف فقط.</div>` : ''}
-    <div class="namebar"><span class="grow">معد الموقف: <b>${esc(rep.filled_by || '-')}</b></span>${editable ? `<button class="btn sm ghost" id="chgName">تغيير</button>` : ''}</div>
-    <div class="row tools"><button class="btn sm light grow" id="prBtn">طباعة الموقف</button></div>
+    <div class="namestrip">معد الموقف: <b>${esc(rep.filled_by || '-')}</b>${editable ? `<button class="lnk" id="chgName">تغيير</button>` : ''}</div>
     <div class="tabs sectabs">${SECTIONS.map(s => `<button class="tab ${s.key === cur ? 'on' : ''}" style="--sc:${s.c}" data-tab="${s.key}">${s.title}<span class="cnt">${none.has(s.key) && !counts[s.key] ? 'لا يوجد' : counts[s.key]}</span></button>`).join('')}</div>
     <div class="small muted" style="margin:0 2px 10px">${esc(sec.hint)}</div>
     ${body}
@@ -192,8 +228,6 @@ async function openReport(periodId, tab, editName) {
   app().querySelectorAll('[data-open]').forEach(r => r.onclick = () => lineDetails(secLines.find(l => l.id == r.dataset.open), editable, {
     edit: l => { closeSheet(); lineForm({ rep, period, section: cur, line: l, onSaved: () => openReport(periodId, cur) }); },
     del: async l => { await q(db.from('report_lines').delete().eq('id', l.id)); closeSheet(); toast('حُذفت المادة'); openReport(periodId, cur); } }));
-  const pack = { period, rep, lines, none };
-  $('#prBtn').onclick = () => centrePrint(pack);
   if (!editable) return;
   const setNone = async on => {
     const ns = new Set(rep.none_sections || []); on ? ns.add(cur) : ns.delete(cur);
@@ -217,7 +251,7 @@ async function openReport(periodId, tab, editName) {
     $('#cfSend').disabled = true;
     try {
       await q(db.from('reports').update({ status: 'submitted', submitted_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', rep.id));
-      closeSheet(); toast('تم إرسال الموقف'); openReport(periodId, cur);
+      closeSheet(); toast('تم إرسال الموقف'); editingSubmitted.delete(rep.id); openReport(periodId, cur);
     } catch (e) { $('#cfSend').disabled = false; toast(errMsg(e)); }
     };
   };
@@ -249,16 +283,98 @@ function centreExcel({ period, rep, lines, none }) {
   }
   XLSX.writeFile(wb, `موقف ${S.centre.name} - ${periodName(period)}.xlsx`);
 }
-function centrePrint({ period, rep, lines, none }) {
-  let pa = $('#printArea'); if (!pa) { pa = document.createElement('div'); pa.id = 'printArea'; document.body.appendChild(pa); }
-  pa.innerHTML = `<h1>الموقف الشهري - ${esc(S.centre.name)} - ${esc(periodName(period))}</h1><div class="pmeta">${SECTOR} · معد الموقف: ${esc(rep.filled_by || '')}</div>` +
+function printHtml({ period, rep, lines, none }) {
+  return `<h1>الموقف الشهري - ${esc(S.centre.name)} - ${esc(periodName(period))}</h1><div class="pmeta">${SECTOR} · معد الموقف: ${esc(rep.filled_by || '')}</div>` +
     SECTIONS.map(s => { const { head, rows, emptyText } = centreRows(s.key, lines, none);
       return `<h2>${esc(s.full)}</h2>` + (rows.length ? `<table><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${esc(typeof c === 'number' ? fmtN(c) : c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : `<div class="pnone">${esc(emptyText)}</div>`); }).join('') +
     `<div class="psign"><span>توقيع معد الموقف</span><span>توقيع مدير المركز</span></div>`;
+}
+function centrePrint(pack) {
+  let pa = $('#printArea'); if (!pa) { pa = document.createElement('div'); pa.id = 'printArea'; document.body.appendChild(pa); }
+  pa.innerHTML = printHtml(pack);
   const oldTitle = document.title; document.title = ' ';
   const restore = () => { document.title = oldTitle; window.removeEventListener('afterprint', restore); };
   window.addEventListener('afterprint', restore);
   setTimeout(() => { window.print(); setTimeout(restore, 1500); }, 100);
+}
+async function loadPack(period) {
+  const rep = await q(db.from('reports').select('*').eq('period_id', period.id).eq('centre_id', S.centre.id).maybeSingle());
+  if (!rep) return null;
+  const lines = await q(db.from('report_lines').select('*').eq('report_id', rep.id).order('created_at'));
+  return { period, rep, lines, none: new Set(rep.none_sections || []) };
+}
+function loadScript(src) { return new Promise((ok, no) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = () => no(new Error('تعذّر تحميل أداة PDF. تأكد من الإنترنت وأعد المحاولة.')); document.head.appendChild(el); }); }
+async function renderPages(pack) {
+  await loadScript('https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js');
+  const wrap = document.createElement('div'); wrap.className = 'pdfwrap';
+  wrap.innerHTML = `<div class="pdfdoc">${printHtml(pack)}</div>`; document.body.appendChild(wrap);
+  const doc = wrap.firstChild;
+  try {
+    await document.fonts.ready;
+    const W = doc.offsetWidth, H = doc.offsetHeight, ratio = 2;
+    const canvas = await htmlToImage.toCanvas(doc, { pixelRatio: ratio, backgroundColor: '#ffffff' });
+    // نقاط القطع: بين الصفوف والعناوين حتى ما ينقسم صف بين صفحتين
+    const top0 = doc.getBoundingClientRect().top;
+    const stops = [...doc.querySelectorAll('h1,h2,tr,.pnone,.psign')].map(e => e.getBoundingClientRect().top - top0).concat([H]);
+    const pw = 297 - 16, ph = 210 - 16, pagePx = W * ph / pw, pages = [];
+    let y = 0;
+    while (y < H - 1) {
+      let end = Math.min(y + pagePx, H);
+      if (end < H) { const c = stops.filter(t => t > y + 20 && t <= end); if (c.length) end = c[c.length - 1]; }
+      const part = document.createElement('canvas'); part.width = canvas.width; part.height = Math.ceil((end - y) * ratio);
+      const g = part.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, part.width, part.height);
+      g.drawImage(canvas, 0, Math.floor(y * ratio), canvas.width, part.height, 0, 0, canvas.width, part.height);
+      pages.push({ url: part.toDataURL('image/jpeg', 0.92), hMm: (end - y) * pw / W });
+      y = end;
+    }
+    return pages;
+  } finally { wrap.remove(); }
+}
+async function downloadPdf(pack, pages) {
+  await loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');
+  pages = pages || await renderPages(pack);
+  const pdf = new jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
+  pages.forEach((p, i) => { if (i) pdf.addPage(); pdf.addImage(p.url, 'JPEG', 8, 8, 281, p.hMm); });
+  pdf.save(`موقف ${S.centre.name} - ${periodName(pack.period)}.pdf`);
+}
+async function previewPdf(pack) {
+  const v = document.createElement('div'); v.className = 'pview';
+  v.innerHTML = `<div class="pvbar"><button class="btn sm ghost" data-pv="close">إغلاق</button><b class="grow">معاينة الموقف</b><button class="btn sm light" data-pv="print">طباعة</button><button class="btn sm" data-pv="pdf">تنزيل PDF</button></div><div class="pvbody"><div class="center muted pad">جارِ تجهيز المعاينة…</div></div>`;
+  document.body.appendChild(v); document.body.style.overflow = 'hidden';
+  const close = () => { v.remove(); document.body.style.overflow = ''; };
+  let pages = null;
+  v.querySelector('[data-pv="close"]').onclick = close;
+  v.querySelector('[data-pv="print"]').onclick = () => { close(); centrePrint(pack); };
+  v.querySelector('[data-pv="pdf"]').onclick = async e => { const b = e.currentTarget; b.disabled = true; try { await downloadPdf(pack, pages); toast('تم تنزيل الملف'); } catch (er) { toast(errMsg(er), 4000); } b.disabled = false; };
+  try {
+    pages = await renderPages(pack);
+    v.querySelector('.pvbody').innerHTML = pages.map((p, i) => `<div class="pvpage"><img src="${p.url}" alt="الصفحة ${i + 1}"></div><div class="pvno">صفحة ${i + 1} من ${pages.length}</div>`).join('');
+  } catch (e) { v.querySelector('.pvbody').innerHTML = `<div class="err">${esc(errMsg(e))}</div>`; }
+}
+async function centrePrintPage(pid) {
+  theme(null);
+  const hist = S.periods; const cur = curPeriod();
+  pid = pid || cur?.id || hist[0]?.id;
+  app().innerHTML = centreHeader('طباعة الموقف') + `<main><div class="center muted pad">جارِ التحميل…</div></main>` + bottomNav(CNAV, 'print');
+  bindHeader(); bindCentreNav();
+  const period = S.periods.find(p => p.id === pid);
+  let pack = null; try { if (period) pack = await loadPack(period); } catch (e) { return $('main').innerHTML = `<div class="err">${esc(errMsg(e))}</div>`; }
+  $('main').innerHTML = `<label class="f" style="margin-top:4px">اختر الشهر</label>
+    <select class="i" id="ppSel">${hist.map(p => `<option value="${p.id}" ${p.id === pid ? 'selected' : ''}>الموقف الشهري - ${esc(periodName(p))}</option>`).join('')}</select>
+    <div style="height:14px"></div>
+    ${pack ? `<div class="card">
+      <div class="small muted" style="margin-bottom:12px">معد الموقف: <b>${esc(pack.rep.filled_by || '-')}</b> · ${pack.rep.status === 'submitted' ? 'مُرسل' : 'مسودة'} · ${pack.lines.length ? nItems(pack.lines.length) : 'لا توجد مواد'}</div>
+      <button class="btn ghost block bigopt" id="ppView">${ic('view')}<span><b>معاينة الموقف</b><small>عرض الموقف كاملاً كما سيظهر في الطباعة وملف PDF</small></span></button>
+      <div style="height:10px"></div>
+      <button class="btn block bigopt" id="ppPrint">${ic('print')}<span><b>طباعة</b><small>تفتح نافذة الطباعة، ويمكن منها الحفظ كملف PDF</small></span></button>
+      <div style="height:10px"></div>
+      <button class="btn light block bigopt" id="ppPdf">${ic('pdf')}<span><b>تنزيل ملف PDF</b><small>يُحفظ الملف على الهاتف لإرساله أو الاحتفاظ به</small></span></button>
+    </div>` : `<div class="card muted center">لا يوجد موقف لهذا الشهر.</div>`}`;
+  $('#ppSel').onchange = e => centrePrintPage(Number(e.target.value));
+  if (!pack) return;
+  $('#ppPrint').onclick = () => centrePrint(pack);
+  $('#ppView').onclick = () => previewPdf(pack);
+  $('#ppPdf').onclick = async () => { const b = $('#ppPdf'); b.disabled = true; toast('جارِ تجهيز الملف…'); try { await downloadPdf(pack); toast('تم تنزيل الملف'); } catch (e) { toast(errMsg(e), 4000); } b.disabled = false; };
 }
 function infoGrid(pairs) {
   return `<div class="info">${pairs.filter(p => p && p[1] !== '' && p[1] != null).map(([k, v, ltr]) => `<div><span class="k">${k}</span><span class="v${ltr ? ' ltr' : ''}"><bdi>${v}</bdi></span></div>`).join('')}</div>`;
@@ -411,15 +527,14 @@ async function adminHome() {
   theme(null);
   if (!A.periodId && S.periods.length) A.periodId = S.periods[0].id;
   let pendN = 0; try { pendN = (await db.from('item_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending')).count || 0; } catch (e) {}
-  const tabs = [['status', 'التسليم'], ['tables', 'الجداول المجمعة'], ['requests', 'طلبات المواد' + (pendN ? `<span class="cnt red">${pendN}</span>` : '')], ['periods', 'الأشهر'], ['accounts', 'الحسابات']];
+  const tabs = [['status', 'التسليم'], ['tables', 'الجداول'], ['requests', 'الطلبات', pendN], ['periods', 'الأشهر'], ['accounts', 'الحسابات']];
   app().innerHTML = adminHeader() + `<main>
-    <div class="tabs">${tabs.map(([k, t]) => `<button class="tab ${A.tab === k ? 'on' : ''}" data-at="${k}">${t}</button>`).join('')}</div>
     ${(A.tab === 'status' || A.tab === 'tables') ? `<div class="row" style="margin-bottom:10px"><select class="i" id="perSel">${S.periods.map(p => `<option value="${p.id}" ${p.id === A.periodId ? 'selected' : ''}>الموقف الشهري - ${esc(periodName(p))}${p.is_open ? '' : ' (مغلق)'}</option>`).join('')}</select></div>` : ''}
     ${pendN && A.tab !== 'requests' ? `<div class="warn" style="margin:0 0 10px;cursor:pointer" id="pendBn">يوجد ${arCount(pendN, 'طلب واحد', 'طلبان', 'طلبات', 'طلباً')} لإضافة مواد من المراكز بانتظار موافقتك. اضغط هنا.</div>` : ''}
-    <div id="aBody"><div class="center muted pad">جارِ التحميل…</div></div></main>`;
+    <div id="aBody"><div class="center muted pad">جارِ التحميل…</div></div></main>` + bottomNav(tabs, A.tab);
   $('#hOut').onclick = logout;
   if ($('#pendBn')) $('#pendBn').onclick = () => { A.tab = 'requests'; adminHome(); };
-  app().querySelectorAll('[data-at]').forEach(b => b.onclick = () => { A.tab = b.dataset.at; adminHome(); });
+  app().querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { A.tab = b.dataset.nav; window.scrollTo(0, 0); adminHome(); });
   if ($('#perSel')) $('#perSel').onchange = e => { A.periodId = Number(e.target.value); adminHome(); };
   try {
     if (A.tab === 'status') await adminStatus();
