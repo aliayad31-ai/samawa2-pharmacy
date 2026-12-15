@@ -7,45 +7,30 @@ const SECTOR = 'قطاع السماوة الثاني';
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 
 const SECTIONS = [
-  { key: 'missing', title: 'مفقود', c: '#B91C1C', bg: '#fbeeed', full: 'المواد المفقودة', none: 'لا توجد مواد مفقودة', hint: 'المادة غير موجودة نهائياً في صيدلية المركز.' },
-  { key: 'scarce', title: 'شحيح', c: '#B45309', bg: '#fdf5e4', full: 'المواد الشحيحة', none: 'لا توجد مواد شحيحة', hint: 'المادة موجودة لكنها لا تكفي المركز لمدة شهر.' },
-  { key: 'near_expiry', title: 'قريبة نفاد', c: '#6D28D9', bg: '#f2eefb', full: 'المواد القريبة النفاد', none: 'لا توجد مواد قريبة النفاد', hint: 'المواد التي تنتهي صلاحيتها خلال 9 أشهر أو أقل.' },
-  { key: 'surplus', title: 'فائض', c: '#1D4ED8', bg: '#eaf2fb', full: 'المواد الفائضة', none: 'لا توجد مواد فائضة', hint: 'الكمية الزائدة عن حاجة المركز.' },
+  { key: 'missing', title: 'مفقود', c: '#c0392b', bg: '#fbeeed', full: 'المواد المفقودة', none: 'لا توجد مواد مفقودة', hint: 'المادة غير موجودة نهائياً في صيدلية المركز.' },
+  { key: 'scarce', title: 'شحيح', c: '#b7791f', bg: '#fdf5e4', full: 'المواد الشحيحة', none: 'لا توجد مواد شحيحة', hint: 'المادة موجودة لكنها لا تكفي المركز لمدة شهر.' },
+  { key: 'near_expiry', title: 'قريبة نفاد', c: '#6b46c1', bg: '#f2eefb', full: 'المواد القريبة النفاد', none: 'لا توجد مواد قريبة النفاد', hint: 'المواد التي تنتهي صلاحيتها خلال 9 أشهر أو أقل.' },
+  { key: 'surplus', title: 'فائض', c: '#2b6cb0', bg: '#eaf2fb', full: 'المواد الفائضة', none: 'لا توجد مواد فائضة', hint: 'الكمية الزائدة عن حاجة المركز.' },
 ];
-
-/* أيقونات SVG (نمط Lucide) */
-const ICONS = {
-  back: '<path d="m9 18 6-6-6-6"/>',
-  chev: '<path d="m15 18-6-6 6-6"/>',
-  out: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m8 17-5-5 5-5"/><path d="M3 12h12"/>',
-  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+const NAVI = {
+  report: '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M9 12h6"/><path d="M9 16h6"/>',
   print: '<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/>',
-  send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
-  edit: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
-  trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
-  missing: '<path d="M21 10V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14"/><path d="m7.5 4.27 9 5.15"/><path d="M3.29 7 12 12l8.71-5"/><path d="M12 22V12"/><path d="m17 13 5 5m-5 0 5-5"/>',
-  scarce: '<path d="m22 17-8.5-8.5-5 5L2 7"/><path d="M16 17h6v-6"/>',
-  near_expiry: '<path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/>',
-  surplus: '<path d="M16 16h6"/><path d="M19 13v6"/><path d="M21 10V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14"/><path d="m7.5 4.27 9 5.15"/><path d="M3.29 7 12 12l8.71-5"/><path d="M12 22V12"/>',
-  pill: '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>',
-  cal: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
-  check: '<path d="M20 6 9 17l-5-5"/>',
-  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
-  ok: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
-  draft: '<path d="M12 20h9"/><path d="M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.86.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.86z"/>',
-  alert: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
-  user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
-  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  hist: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
   status: '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
   tables: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M12 3v18"/>',
   requests: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
   periods: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
   accounts: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
-  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
-  ban: '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
+  pdf: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/>',
 };
-const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
-const stBadge = (kind, txt) => `<span class="badge b-${kind}">${ic(kind === 'ok' ? 'ok' : kind === 'dr' ? 'draft' : 'alert')}${txt}</span>`;
+const ic = n => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAVI[n] || ''}</svg>`;
+function bottomNav(items, active) {
+  return `<nav class="bnav" aria-label="القائمة"><div class="in">${items.map(([k, t, dot]) => `<button class="${k === active ? 'on' : ''}" data-nav="${k}" ${k === active ? 'aria-current="page"' : ''}><span class="ib">${ic(k)}${dot ? `<span class="dot">${dot}</span>` : ''}</span><span>${t}</span></button>`).join('')}</div></nav>`;
+}
+const CNAV = [['report', 'إعداد الموقف'], ['print', 'طباعة الموقف'], ['hist', 'سجل المواقف']];
+function bindCentreNav() { app().querySelectorAll('[data-nav]').forEach(b => b.onclick = () => ({ report: centreStart, print: centrePrintPage, hist: centreHistory })[b.dataset.nav]()); }
+const curPeriod = () => S.periods.find(p => p.is_open);
+const editingSubmitted = new Set();
 const SEC = Object.fromEntries(SECTIONS.map(s => [s.key, s]));
 const MONTHS = ['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];
 
@@ -82,7 +67,7 @@ async function boot() {
 
 async function renderLogin(msg) {
   theme(null);
-  app().innerHTML = `<div class="login"><div class="logo">${ic('pill')}</div>
+  app().innerHTML = `<div class="login"><div class="logo">💊</div>
     <h2 class="center" style="margin:0">شعبة الصيدلة</h2><p class="center muted" style="margin:4px 0 20px">${SECTOR}</p>
     <div class="card"><label class="f">المركز الصحي</label><select id="lgC" class="i"><option value="">جارِ تحميل المراكز…</option></select>
     <label class="f">كلمة المرور</label><input id="lgP" class="i" type="password" inputmode="numeric" enterkeyhint="go" autocomplete="current-password">
@@ -127,7 +112,7 @@ async function afterLogin() {
   S.centre = centres.find(c => c.id === prof.centre_id);
   const needs = await q(db.from('centre_needs').select('item_id,annual_need').eq('centre_id', prof.centre_id));
   S.needs = Object.fromEntries(needs.map(n => [n.item_id, Number(n.annual_need)]));
-  centreHome();
+  centreStart();
 }
 
 async function loadAllNeeds() {
@@ -138,24 +123,32 @@ async function loadAllNeeds() {
 
 /* ---------------- Centre side ---------------- */
 function centreHeader(sub, back) {
-  return `<header class="top">${back ? `<button id="hBack" class="hb icon" aria-label="رجوع">${ic('back')}</button>` : ''}<h1>${esc(S.centre.is_store ? S.centre.name : 'م ص ' + S.centre.name)}<div class="sub">${esc(sub || SECTOR)}</div></h1><button id="hOut" class="hb">${ic('out')}<span>خروج</span></button></header>`;
+  return `<header class="top">${back ? `<button id="hBack">→ رجوع</button>` : ''}<h1>${esc(S.centre.is_store ? S.centre.name : 'م ص ' + S.centre.name)}<div class="sub">${esc(sub || SECTOR)}</div></h1><button id="hOut">خروج</button></header>`;
 }
 function bindHeader(backFn) { $('#hOut').onclick = logout; if (backFn && $('#hBack')) $('#hBack').onclick = backFn; }
 
-async function centreHome() {
+async function centreStart() {
+  theme(null);
+  const p = curPeriod();
+  if (p) return openReport(p.id);
+  app().innerHTML = centreHeader() + `<main><div class="card muted center">لا يوجد موقف مفتوح حالياً. ستجد المواقف السابقة في "سجل المواقف".</div></main>` + bottomNav(CNAV, 'report');
+  bindHeader(); bindCentreNav();
+}
+const centreHome = centreHistory;
+async function centreHistory() {
   theme(null);
   const [reps, reqs] = await Promise.all([q(db.from('reports').select('id,period_id,status,submitted_at').eq('centre_id', S.centre.id)), q(db.from('item_requests').select('*').eq('centre_id', S.centre.id).order('created_at', { ascending: false }).limit(10))]);
-  const reqB = r => r.status === 'added' ? stBadge('ok', 'أُضيفت للقائمة') : r.status === 'rejected' ? stBadge('no', 'مرفوض') : stBadge('dr', 'قيد المراجعة');
+  const reqB = r => r.status === 'added' ? '<span class="badge b-ok">أُضيفت للقائمة</span>' : r.status === 'rejected' ? '<span class="badge b-no">مرفوض</span>' : '<span class="badge b-dr">قيد المراجعة</span>';
   const byP = Object.fromEntries(reps.map(r => [r.period_id, r]));
-  const open = S.periods.filter(p => p.is_open), closed = S.periods.filter(p => !p.is_open);
-  const card = p => { const r = byP[p.id]; const st = r?.status === 'submitted' ? stBadge('ok', 'تم الإرسال') : r ? stBadge('dr', 'مسودة') : stBadge('no', 'لم يُرسل');
-    return `<div class="card row pcard" data-p="${p.id}" style="cursor:pointer"><span class="pic">${ic('cal')}</span><div class="grow"><h3>الموقف الشهري - ${esc(periodName(p))}</h3><div class="small muted">${p.is_open ? (p.deadline ? 'آخر موعد للتسليم: ' + fmtDate(p.deadline) : 'مفتوح') : 'مغلق'}</div></div>${st}${ic('chev','chev')}</div>`; };
+  const hist = S.periods.filter(p => byP[p.id]);
+  const card = p => { const r = byP[p.id]; const st = r?.status === 'submitted' ? `<span class="badge b-ok">تم الإرسال ✅</span>` : r ? `<span class="badge b-dr">مسودة</span>` : `<span class="badge b-no">لم يُرسل</span>`;
+    return `<div class="card row" data-p="${p.id}" style="cursor:pointer"><div class="grow"><h3>الموقف الشهري - ${esc(periodName(p))}</h3><div class="small muted">${r?.status === 'submitted' ? 'تاريخ الإرسال: ' + fmtDate(r.submitted_at) : (p.is_open ? 'لم يُرسل بعد' : 'لم يُرسل')}${p.is_open ? ' · الشهر الحالي' : ''}</div></div>${st}</div>`; };
   app().innerHTML = centreHeader() + `<main>
-    ${open.length ? `<h3 style="margin:6px 2px 10px">المطلوب منكم</h3>` + open.map(card).join('') : `<div class="card muted center">لا يوجد موقف مفتوح حالياً.</div>`}
-    ${closed.length ? `<h3 style="margin:18px 2px 10px" class="muted">المواقف السابقة</h3>` + closed.map(card).join('') : ''}
+    <h3 style="margin:6px 2px 10px">سجل المواقف</h3>
+    ${hist.length ? hist.map(card).join('') : `<div class="card muted center">لا توجد مواقف سابقة بعد.</div>`}
     ${reqs.length ? `<h3 style="margin:18px 2px 10px" class="muted">طلبات إضافة المواد</h3><div class="card" style="padding:4px 12px">${reqs.map(r => `<div class="centre-row" style="cursor:default"><div class="grow"><b class="ltr">${esc(r.name)}</b><div class="small muted">${fmtDate(r.created_at)}</div></div>${reqB(r)}</div>`).join('')}</div>` : ''}
-  </main>`;
-  bindHeader();
+  </main>` + bottomNav(CNAV, 'hist');
+  bindHeader(); bindCentreNav();
   app().querySelectorAll('[data-p]').forEach(el => el.onclick = () => openReport(Number(el.dataset.p)));
 }
 
@@ -167,8 +160,9 @@ async function ensureReport(period) {
 
 async function openReport(periodId, tab, editName) {
   const period = S.periods.find(p => p.id === periodId);
-  app().innerHTML = centreHeader(`الموقف الشهري - ${periodName(period)}`, true) + `<main><div class="center muted pad">جارِ التحميل…</div></main>`;
-  bindHeader(centreHome);
+  const navK = period.is_open ? 'report' : 'hist';
+  app().innerHTML = centreHeader(`الموقف الشهري - ${periodName(period)}`, !period.is_open) + `<main><div class="center muted pad">جارِ التحميل…</div></main>` + bottomNav(CNAV, navK);
+  bindHeader(centreHistory); bindCentreNav();
   let rep;
   try { rep = await ensureReport(period); } catch (e) { return $('main').innerHTML = `<div class="err">${esc(errMsg(e))}</div>`; }
   if (!rep) { $('main').innerHTML = `<div class="card muted center">هذا الشهر مغلق ولم يُرسل موقف.</div>`; return; }
@@ -192,6 +186,14 @@ async function openReport(periodId, tab, editName) {
     return;
   }
 
+  if (editable && rep.status === 'submitted' && !editingSubmitted.has(rep.id)) {
+    $('main').innerHTML = `<div class="card center sentcard"><div class="big">✅</div><h3>تم إرسال موقف ${esc(periodName(period))}</h3>
+      <div class="muted">تاريخ الإرسال: ${fmtDate(rep.submitted_at)}</div>
+      <div class="small muted" style="margin:10px 0 16px">إذا تريد إضافة أو تعديل مواد، اضغط "تحديث الإرسال"، ثم أعد الإرسال بعد التعديل.</div>
+      <button class="btn block" id="updSend">تحديث الإرسال</button></div>`;
+    $('#updSend').onclick = () => { editingSubmitted.add(rep.id); openReport(periodId, tab); };
+    return;
+  }
   const lines = await q(db.from('report_lines').select('*').eq('report_id', rep.id).order('created_at'));
   const none = new Set(rep.none_sections || []);
   const cur = tab || 'missing';
@@ -203,30 +205,28 @@ async function openReport(periodId, tab, editName) {
   const missingSecs = SECTIONS.filter(s => !done(s.key));
   let body;
   if (secLines.length) body = (secLines.length > 5 ? `<input class="i lflt" id="lflt" type="search" enterkeyhint="search" autocomplete="off" placeholder="ابحث في المواد المضافة (${nItems(secLines.length)})">` : '') + `<div class="list">${secLines.map((l, i) => lineRow(l, i)).join('')}</div>`;
-  else if (isNone) body = `<div class="nonebox">${ic('check')} ${esc(sec.none)} في المركز لهذا الشهر</div>`;
+  else if (isNone) body = `<div class="nonebox">✓ ${esc(sec.none)} في المركز لهذا الشهر</div>`;
   else body = `<div class="card muted center">لم تُضف أي مادة إلى ${esc(sec.full)}.</div>`;
   $('main').innerHTML = `
     ${rep.status === 'submitted' ? `<div class="okbox">تم إرسال الموقف بتاريخ ${fmtDate(rep.submitted_at)}.${editable ? ' يمكنك التعديل حتى إغلاق الشهر، ويصل التعديل تلقائياً.' : ''}</div>` : ''}
     ${!editable ? `<div class="warn" style="margin-bottom:10px">هذا الشهر مغلق، يمكنك عرض الموقف فقط.</div>` : ''}
-    <div class="namebar">${ic('user','nmi')}<span class="grow"><span class="small muted">معد الموقف</span><br><b>${esc(rep.filled_by || '-')}</b></span>${editable ? `<button class="btn sm ghost" id="chgName">تغيير</button>` : ''}<button class="btn sm light" id="prBtn">${ic('print')}طباعة</button></div>
-    <div class="tabs sectabs">${SECTIONS.map(s => `<button class="tab ${s.key === cur ? 'on' : ''}" style="--sc:${s.c}" data-tab="${s.key}">${ic(s.key,'tic')}<span class="tl">${s.title}</span><span class="cnt">${none.has(s.key) && !counts[s.key] ? 'لا يوجد' : counts[s.key]}</span></button>`).join('')}</div>
-    <div class="hint">${ic('info')}<span>${esc(sec.hint)}</span></div>
+    <div class="namestrip">معد الموقف: <b>${esc(rep.filled_by || '-')}</b>${editable ? `<button class="lnk" id="chgName">تغيير</button>` : ''}</div>
+    <div class="tabs sectabs">${SECTIONS.map(s => `<button class="tab ${s.key === cur ? 'on' : ''}" style="--sc:${s.c}" data-tab="${s.key}">${s.title}<span class="cnt">${none.has(s.key) && !counts[s.key] ? 'لا يوجد' : counts[s.key]}</span></button>`).join('')}</div>
+    <div class="small muted" style="margin:0 2px 10px">${esc(sec.hint)}</div>
     ${body}
     ${editable ? (isNone
       ? `<button class="btn ghost block" id="undoNone">إلغاء "لا يوجد" وإضافة مواد</button>`
-      : `<button class="btn light block" id="addBtn">${ic('plus')}إضافة مادة إلى ${esc(sec.title)}</button>${!secLines.length ? `<div style="height:8px"></div><button class="btn ghost block" id="setNone">${ic('ban')}${esc(sec.none)}</button>` : ''}`) : ''}
+      : `<button class="btn light block" id="addBtn">+ إضافة مادة إلى ${esc(sec.title)}</button>${!secLines.length ? `<div style="height:8px"></div><button class="btn ghost block" id="setNone">${esc(sec.none)}</button>` : ''}`) : ''}
     ${editable ? `<div class="sendbox"><div class="t">إرسال الموقف لمسؤول الشعبة</div>
-      <div class="secst">${SECTIONS.map(s => `<span class="${done(s.key) ? 'ok' : 'no'}">${ic(done(s.key) ? 'check' : 'x')}${s.title}</span>`).join('')}</div>
-      ${missingSecs.length ? `<div class="small muted">أكمل الأقسام المؤشرة بالأحمر (أضف مواد أو اختر "لا يوجد") لتتمكن من الإرسال.</div>` : ''}
-      <button class="btn block" id="sendBtn">${ic('send')}${rep.status === 'submitted' ? 'تحديث الإرسال' : 'إرسال الموقف'}</button></div>` : ''}
+      <div class="secst">${SECTIONS.map(s => `<span class="${done(s.key) ? 'ok' : 'no'}">${done(s.key) ? '✓' : '✗'} ${s.title}</span>`).join('')}</div>
+      ${missingSecs.length ? `<div class="small muted">أكمل الأقسام المؤشرة بـ ✗ (أضف مواد أو اختر "لا يوجد") لتتمكن من الإرسال.</div>` : ''}
+      <button class="btn block" id="sendBtn">${rep.status === 'submitted' ? 'تحديث الإرسال' : 'إرسال الموقف'}</button></div>` : ''}
   </main>`;
   app().querySelectorAll('[data-tab]').forEach(b => b.onclick = () => openReport(periodId, b.dataset.tab));
   if ($('#lflt')) $('#lflt').oninput = () => { const t = enDigits($('#lflt').value).trim().toLowerCase(); app().querySelectorAll('.lrow').forEach(r => r.classList.toggle('hidden', !!t && !r.textContent.toLowerCase().includes(t))); };
   app().querySelectorAll('[data-open]').forEach(r => r.onclick = () => lineDetails(secLines.find(l => l.id == r.dataset.open), editable, {
     edit: l => { closeSheet(); lineForm({ rep, period, section: cur, line: l, onSaved: () => openReport(periodId, cur) }); },
     del: async l => { await q(db.from('report_lines').delete().eq('id', l.id)); closeSheet(); toast('حُذفت المادة'); openReport(periodId, cur); } }));
-  const pack = { period, rep, lines, none };
-  $('#prBtn').onclick = () => centrePrint(pack);
   if (!editable) return;
   const setNone = async on => {
     const ns = new Set(rep.none_sections || []); on ? ns.add(cur) : ns.delete(cur);
@@ -245,12 +245,12 @@ async function openReport(periodId, tab, editName) {
     if (missingSecs.length) { toast(`أكمل هذه الأقسام أولاً (أضف مواد أو اختر "لا يوجد"): ${missingSecs.map(s => s.title).join('، ')}`, 4500); openReport(periodId, missingSecs[0].key); return; }
     openSheet(`<h2>تأكيد الإرسال</h2><p>هل تريد إرسال موقف ${esc(periodName(period))} لمسؤول الشعبة؟</p>
       <div class="secst">${SECTIONS.map(s => `<span class="ok">${s.title}: ${counts[s.key] ? nItems(counts[s.key]) : 'لا يوجد'}</span>`).join('')}</div>
-      <div class="row" style="margin-top:16px"><button class="btn grow" id="cfSend">${ic('send')}إرسال</button><button class="btn ghost" data-close>رجوع</button></div>`);
+      <div class="row" style="margin-top:16px"><button class="btn grow" id="cfSend">إرسال</button><button class="btn ghost" data-close>رجوع</button></div>`);
     $('#cfSend').onclick = async () => {
     $('#cfSend').disabled = true;
     try {
       await q(db.from('reports').update({ status: 'submitted', submitted_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', rep.id));
-      closeSheet(); toast('تم إرسال الموقف'); openReport(periodId, cur);
+      closeSheet(); toast('تم إرسال الموقف'); editingSubmitted.delete(rep.id); openReport(periodId, cur);
     } catch (e) { $('#cfSend').disabled = false; toast(errMsg(e)); }
     };
   };
@@ -282,16 +282,56 @@ function centreExcel({ period, rep, lines, none }) {
   }
   XLSX.writeFile(wb, `موقف ${S.centre.name} - ${periodName(period)}.xlsx`);
 }
-function centrePrint({ period, rep, lines, none }) {
-  let pa = $('#printArea'); if (!pa) { pa = document.createElement('div'); pa.id = 'printArea'; document.body.appendChild(pa); }
-  pa.innerHTML = `<h1>الموقف الشهري - ${esc(S.centre.name)} - ${esc(periodName(period))}</h1><div class="pmeta">${SECTOR} · معد الموقف: ${esc(rep.filled_by || '')}</div>` +
+function printHtml({ period, rep, lines, none }) {
+  return `<h1>الموقف الشهري - ${esc(S.centre.name)} - ${esc(periodName(period))}</h1><div class="pmeta">${SECTOR} · معد الموقف: ${esc(rep.filled_by || '')}</div>` +
     SECTIONS.map(s => { const { head, rows, emptyText } = centreRows(s.key, lines, none);
       return `<h2>${esc(s.full)}</h2>` + (rows.length ? `<table><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${esc(typeof c === 'number' ? fmtN(c) : c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : `<div class="pnone">${esc(emptyText)}</div>`); }).join('') +
     `<div class="psign"><span>توقيع معد الموقف</span><span>توقيع مدير المركز</span></div>`;
+}
+function centrePrint(pack) {
+  let pa = $('#printArea'); if (!pa) { pa = document.createElement('div'); pa.id = 'printArea'; document.body.appendChild(pa); }
+  pa.innerHTML = printHtml(pack);
   const oldTitle = document.title; document.title = ' ';
   const restore = () => { document.title = oldTitle; window.removeEventListener('afterprint', restore); };
   window.addEventListener('afterprint', restore);
   setTimeout(() => { window.print(); setTimeout(restore, 1500); }, 100);
+}
+async function loadPack(period) {
+  const rep = await q(db.from('reports').select('*').eq('period_id', period.id).eq('centre_id', S.centre.id).maybeSingle());
+  if (!rep) return null;
+  const lines = await q(db.from('report_lines').select('*').eq('report_id', rep.id).order('created_at'));
+  return { period, rep, lines, none: new Set(rep.none_sections || []) };
+}
+function loadScript(src) { return new Promise((ok, no) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = () => no(new Error('تعذّر تحميل أداة PDF. تأكد من الإنترنت وأعد المحاولة.')); document.head.appendChild(el); }); }
+async function downloadPdf(pack) {
+  await loadScript('https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.2/dist/html2pdf.bundle.min.js');
+  const box = document.createElement('div'); box.className = 'pdfdoc'; box.innerHTML = printHtml(pack); document.body.appendChild(box);
+  try {
+    await document.fonts.ready;
+    await html2pdf().set({ margin: 8, filename: `موقف ${S.centre.name} - ${periodName(pack.period)}.pdf`, image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2, useCORS: true }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }, pagebreak: { mode: ['css', 'legacy'] } }).from(box).save();
+  } finally { box.remove(); }
+}
+async function centrePrintPage(pid) {
+  theme(null);
+  const hist = S.periods; const cur = curPeriod();
+  pid = pid || cur?.id || hist[0]?.id;
+  app().innerHTML = centreHeader('طباعة الموقف') + `<main><div class="center muted pad">جارِ التحميل…</div></main>` + bottomNav(CNAV, 'print');
+  bindHeader(); bindCentreNav();
+  const period = S.periods.find(p => p.id === pid);
+  let pack = null; try { if (period) pack = await loadPack(period); } catch (e) { return $('main').innerHTML = `<div class="err">${esc(errMsg(e))}</div>`; }
+  $('main').innerHTML = `<label class="f" style="margin-top:4px">اختر الشهر</label>
+    <select class="i" id="ppSel">${hist.map(p => `<option value="${p.id}" ${p.id === pid ? 'selected' : ''}>الموقف الشهري - ${esc(periodName(p))}</option>`).join('')}</select>
+    <div style="height:14px"></div>
+    ${pack ? `<div class="card">
+      <div class="small muted" style="margin-bottom:12px">معد الموقف: <b>${esc(pack.rep.filled_by || '-')}</b> · ${pack.rep.status === 'submitted' ? 'مُرسل' : 'مسودة'} · ${pack.lines.length ? nItems(pack.lines.length) : 'لا توجد مواد'}</div>
+      <button class="btn block bigopt" id="ppPrint">${ic('print')}<span><b>طباعة</b><small>تفتح نافذة الطباعة، ويمكن منها الحفظ كملف PDF</small></span></button>
+      <div style="height:10px"></div>
+      <button class="btn light block bigopt" id="ppPdf">${ic('pdf')}<span><b>تنزيل ملف PDF</b><small>يُحفظ الملف على الهاتف لإرساله أو الاحتفاظ به</small></span></button>
+    </div>` : `<div class="card muted center">لا يوجد موقف لهذا الشهر.</div>`}`;
+  $('#ppSel').onchange = e => centrePrintPage(Number(e.target.value));
+  if (!pack) return;
+  $('#ppPrint').onclick = () => centrePrint(pack);
+  $('#ppPdf').onclick = async () => { const b = $('#ppPdf'); b.disabled = true; toast('جارِ تجهيز الملف…'); try { await downloadPdf(pack); toast('تم تنزيل الملف'); } catch (e) { toast(errMsg(e), 4000); } b.disabled = false; };
 }
 function infoGrid(pairs) {
   return `<div class="info">${pairs.filter(p => p && p[1] !== '' && p[1] != null).map(([k, v, ltr]) => `<div><span class="k">${k}</span><span class="v${ltr ? ' ltr' : ''}"><bdi>${v}</bdi></span></div>`).join('')}</div>`;
@@ -307,12 +347,12 @@ function lineSummary(l) {
   return ptJoin(['النفاذ ' + fmtExp(l.expiry), 'الكمية ' + fmtN(l.qty), esc(l.supplier || ''), esc(l.item_status || '')].filter(x => x && x.trim()));
 }
 function lineRow(l, i) {
-  return `<div class="lrow" data-open="${l.id}"><span class="no">${i + 1}</span><div class="grow"><div class="nm">${esc(l.item_name)}</div><div class="sm">${lineSummary(l)}</div></div>${ic('chev','chev')}</div>`;
+  return `<div class="lrow" data-open="${l.id}"><span class="no">${i + 1}</span><div class="grow"><div class="nm">${esc(l.item_name)}</div><div class="sm">${lineSummary(l)}</div></div><span class="chev">‹</span></div>`;
 }
 function lineDetails(l, editable, h) {
   if (!l) return;
   openSheet(`<div class="nm ltrname">${esc(l.item_name)}</div>${lineCard(l, false).replace(/^<div class="card line"><div class="grow"><div class="nm">.*?<\/div>/, '<div><div>')}
-    <div class="row" style="margin-top:16px">${editable ? `<button class="btn grow" id="ldE">${ic('edit')}تعديل</button><button class="btn ghostred" id="ldD">${ic('trash')}حذف</button>` : ''}<button class="btn ghost" data-close>إغلاق</button></div>`);
+    <div class="row" style="margin-top:16px">${editable ? `<button class="btn grow" id="ldE">تعديل</button><button class="btn ghostred" id="ldD">حذف</button>` : ''}<button class="btn ghost" data-close>إغلاق</button></div>`);
   if (!editable) return;
   $('#ldE').onclick = () => h.edit(l);
   $('#ldD').onclick = async () => { const b = $('#ldD'); if (b.dataset.c !== '1') { b.dataset.c = '1'; b.textContent = 'تأكيد الحذف؟'; b.style.background = 'var(--r2)'; return; } b.disabled = true; try { await h.del(l); } catch (e) { b.disabled = false; toast(errMsg(e)); } };
@@ -438,21 +478,20 @@ function lineForm({ rep, period, section, line, onSaved }) {
 
 /* ---------------- Admin side ---------------- */
 const A = { tab: 'status', periodId: null, section: 'missing' };
-function adminHeader() { return `<header class="top"><h1>لوحة مسؤول شعبة الصيدلة<div class="sub">${SECTOR}</div></h1><button id="hOut" class="hb">${ic('out')}<span>خروج</span></button></header>`; }
+function adminHeader() { return `<header class="top"><h1>لوحة مسؤول شعبة الصيدلة<div class="sub">${SECTOR}</div></h1><button id="hOut">خروج</button></header>`; }
 
 async function adminHome() {
   theme(null);
   if (!A.periodId && S.periods.length) A.periodId = S.periods[0].id;
   let pendN = 0; try { pendN = (await db.from('item_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending')).count || 0; } catch (e) {}
-  const tabs = [['status', 'التسليم'], ['tables', 'الجداول'], ['requests', 'طلبات المواد' + (pendN ? `<span class="cnt red">${pendN}</span>` : '')], ['periods', 'الأشهر'], ['accounts', 'الحسابات']];
+  const tabs = [['status', 'التسليم'], ['tables', 'الجداول'], ['requests', 'الطلبات', pendN], ['periods', 'الأشهر'], ['accounts', 'الحسابات']];
   app().innerHTML = adminHeader() + `<main>
-    <div class="tabs atabs">${tabs.map(([k, t]) => `<button class="tab ${A.tab === k ? 'on' : ''}" data-at="${k}">${ic(k)}<span>${t}</span></button>`).join('')}</div>
     ${(A.tab === 'status' || A.tab === 'tables') ? `<div class="row" style="margin-bottom:10px"><select class="i" id="perSel">${S.periods.map(p => `<option value="${p.id}" ${p.id === A.periodId ? 'selected' : ''}>الموقف الشهري - ${esc(periodName(p))}${p.is_open ? '' : ' (مغلق)'}</option>`).join('')}</select></div>` : ''}
     ${pendN && A.tab !== 'requests' ? `<div class="warn" style="margin:0 0 10px;cursor:pointer" id="pendBn">يوجد ${arCount(pendN, 'طلب واحد', 'طلبان', 'طلبات', 'طلباً')} لإضافة مواد من المراكز بانتظار موافقتك. اضغط هنا.</div>` : ''}
-    <div id="aBody"><div class="center muted pad">جارِ التحميل…</div></div></main>`;
+    <div id="aBody"><div class="center muted pad">جارِ التحميل…</div></div></main>` + bottomNav(tabs, A.tab);
   $('#hOut').onclick = logout;
   if ($('#pendBn')) $('#pendBn').onclick = () => { A.tab = 'requests'; adminHome(); };
-  app().querySelectorAll('[data-at]').forEach(b => b.onclick = () => { A.tab = b.dataset.at; adminHome(); });
+  app().querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { A.tab = b.dataset.nav; window.scrollTo(0, 0); adminHome(); });
   if ($('#perSel')) $('#perSel').onchange = e => { A.periodId = Number(e.target.value); adminHome(); };
   try {
     if (A.tab === 'status') await adminStatus();
@@ -482,10 +521,10 @@ async function adminStatus() {
   const dr = S.centres.filter(c => byC[c.id] && byC[c.id].status !== 'submitted').length;
   const no = S.centres.length - sub - dr;
   $('#aBody').innerHTML = `
-    <div class="stats"><div class="stat"><div class="n" style="color:var(--ok)">${sub}</div><div class="l">أرسلوا</div></div><div class="stat"><div class="n" style="color:var(--y)">${dr}</div><div class="l">مسودة</div></div><div class="stat"><div class="n" style="color:var(--r)">${no}</div><div class="l">لم يبدؤوا</div></div></div>
+    <div class="stats"><div class="stat"><div class="n" style="color:var(--g)">${sub}</div><div class="l">أرسلوا</div></div><div class="stat"><div class="n" style="color:var(--y)">${dr}</div><div class="l">مسودة</div></div><div class="stat"><div class="n" style="color:var(--r)">${no}</div><div class="l">لم يبدؤوا</div></div></div>
     <div class="small muted" style="margin:0 2px 8px">${p.is_open ? 'الشهر مفتوح' : 'الشهر مغلق'}${p.deadline ? ' · آخر موعد: ' + fmtDate(p.deadline) : ''}${late && p.is_open ? ' · <b style="color:var(--r)">انتهى الموعد</b>' : ''}</div>
     <div class="card" style="padding:4px 12px">${S.centres.map(c => { const r = byC[c.id]; const n = r ? lines.filter(l => l.report_id === r.id).length : 0;
-      const b = r?.status === 'submitted' ? stBadge('ok', 'أرسل ' + fmtDate(r.submitted_at)) : r ? stBadge('dr', 'مسودة') : stBadge('no', late ? 'متأخر' : 'لم يُرسل');
+      const b = r?.status === 'submitted' ? `<span class="badge b-ok">أرسل ✅ ${fmtDate(r.submitted_at)}</span>` : r ? `<span class="badge b-dr">مسودة</span>` : `<span class="badge b-no">${late ? 'متأخر ❌' : 'لم يُرسل'}</span>`;
       return `<div class="centre-row" data-c="${c.id}"><div class="grow"><b>${esc(c.name)}</b><div class="small muted">${n ? nItems(n) : "لا توجد مواد"}${r?.filled_by ? ' · ' + esc(r.filled_by) : ''}</div></div>${b}</div>`; }).join('')}</div>`;
   $('#aBody').querySelectorAll('[data-c]').forEach(el => el.onclick = () => adminCentreReport(p, Number(el.dataset.c), byC[el.dataset.c], lines));
 }
@@ -494,7 +533,7 @@ function adminCentreReport(p, cid, rep, lines) {
   const c = S.centres.find(x => x.id === cid);
   const mine = rep ? lines.filter(l => l.report_id === rep.id) : [];
   const saveNeeds = S.needs; S.needs = S.needsAll[cid] || {};
-  const body = SECTIONS.map(s => { const ls = mine.filter(l => l.section === s.key); return `<h3 style="margin:14px 0 8px">${s.full} (${ls.length})</h3>` + (ls.length ? ls.map(l => lineCard(l, false)).join('') : (rep?.none_sections || []).includes(s.key) ? `<div class="nonebox">${ic('check')} ${esc(s.none)}</div>` : `<div class="small muted">لم يُعبّأ</div>`); }).join('');
+  const body = SECTIONS.map(s => { const ls = mine.filter(l => l.section === s.key); return `<h3 style="margin:14px 0 8px">${s.full} (${ls.length})</h3>` + (ls.length ? ls.map(l => lineCard(l, false)).join('') : (rep?.none_sections || []).includes(s.key) ? `<div class="nonebox">✓ ${esc(s.none)}</div>` : `<div class="small muted">لم يُعبّأ</div>`); }).join('');
   S.needs = saveNeeds;
   openSheet(`<div class="row"><h2 class="grow">${esc(c.name)} - ${esc(periodName(p))}</h2><button class="btn sm ghost" data-close>إغلاق</button></div>
     <div class="small muted">${rep ? (rep.status === 'submitted' ? 'أرسل بتاريخ ' + fmtDate(rep.submitted_at) : 'مسودة (لم يُرسل بعد)') : 'لم يبدأ بالموقف'}${rep?.filled_by ? ' · ' + esc(rep.filled_by) : ''}</div>${body}`);
@@ -540,8 +579,8 @@ async function adminTables() {
   const nameIdx = head.indexOf('اسم المادة');
   const totIdx = A.section === 'near_expiry' || A.section === 'surplus' ? head.indexOf('الكمية') : -1;
   $('#aBody').innerHTML = `
-    <div class="row wrap" style="margin-bottom:10px"><button class="btn" id="xlsBtn">${ic('download')}تنزيل ملف إكسل (كل الشيتات)</button><span class="small muted">يشمل المراكز التي أرسلت والمسودات، وتُميّز المسودات في شيت التسليم.</span></div>
-    <div class="tabs">${SECTIONS.map(s => `<button class="tab ${s.key === A.section ? 'on' : ''}" style="--sc:${s.c}" data-sec="${s.key}">${ic(s.key)}${s.title}<span class="cnt">${counts[s.key]}</span></button>`).join('')}</div>
+    <div class="row wrap" style="margin-bottom:10px"><button class="btn" id="xlsBtn">⬇️ تنزيل ملف إكسل (كل الشيتات)</button><span class="small muted">يشمل المراكز التي أرسلت والمسودات، وتُميّز المسودات في شيت التسليم.</span></div>
+    <div class="tabs">${SECTIONS.map(s => `<button class="tab ${s.key === A.section ? 'on' : ''}" style="--sc:${s.c}" data-sec="${s.key}">${s.title}<span class="cnt">${counts[s.key]}</span></button>`).join('')}</div>
     ${body.length ? `<div class="tblwrap"><table class="t"><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${body.map(r => `<tr>${r.map((v, i) => `<td class="${i === nameIdx ? 'nm' : ''}${i === totIdx ? ' tot' : ''}">${esc(typeof v === 'number' ? fmtN(v) : v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : `<div class="card muted center">لا توجد مواد في هذا القسم لهذا الشهر.</div>`}`;
   $('#aBody').querySelectorAll('[data-sec]').forEach(b => b.onclick = () => { A.section = b.dataset.sec; adminTables(); });
   $('#xlsBtn').onclick = () => exportExcel(A.data);
