@@ -94,3 +94,5 @@ table.t th{background:var(--ink)}
 .reqlink{color:var(--g)}
 .choice button.on{background:var(--g);border-color:var(--g)}
 @media print{header.top{display:none}}
+.pcard h3{font-size:15px;line-height:1.5}
+.namebar b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
