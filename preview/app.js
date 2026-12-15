@@ -304,12 +304,33 @@ async function loadPack(period) {
 }
 function loadScript(src) { return new Promise((ok, no) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = () => no(new Error('تعذّر تحميل أداة PDF. تأكد من الإنترنت وأعد المحاولة.')); document.head.appendChild(el); }); }
 async function downloadPdf(pack) {
-  await loadScript('https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.2/dist/html2pdf.bundle.min.js');
-  const box = document.createElement('div'); box.className = 'pdfdoc'; box.innerHTML = printHtml(pack); document.body.appendChild(box);
+  await loadScript('https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js');
+  await loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');
+  const wrap = document.createElement('div'); wrap.className = 'pdfwrap';
+  wrap.innerHTML = `<div class="pdfdoc">${printHtml(pack)}</div>`; document.body.appendChild(wrap);
+  const doc = wrap.firstChild;
   try {
     await document.fonts.ready;
-    await html2pdf().set({ margin: 8, filename: `موقف ${S.centre.name} - ${periodName(pack.period)}.pdf`, image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2, useCORS: true }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }, pagebreak: { mode: ['css', 'legacy'] } }).from(box).save();
-  } finally { box.remove(); }
+    const W = doc.offsetWidth, H = doc.offsetHeight, ratio = 2;
+    const canvas = await htmlToImage.toCanvas(doc, { pixelRatio: ratio, backgroundColor: '#ffffff' });
+    // نقاط القطع: بين الصفوف والعناوين حتى ما ينقص صف بين صفحتين
+    const top0 = doc.getBoundingClientRect().top;
+    const stops = [...doc.querySelectorAll('h1,h2,tr,.pnone,.psign')].map(e => e.getBoundingClientRect().top - top0).concat([H]);
+    const pdf = new jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
+    const mm = 8, pw = 297 - mm * 2, ph = 210 - mm * 2, pagePx = W * ph / pw;
+    let y = 0, first = true;
+    while (y < H - 1) {
+      let end = Math.min(y + pagePx, H);
+      if (end < H) { const c = stops.filter(t => t > y + 20 && t <= end); if (c.length) end = c[c.length - 1]; }
+      const part = document.createElement('canvas'); part.width = canvas.width; part.height = Math.ceil((end - y) * ratio);
+      const g = part.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, part.width, part.height);
+      g.drawImage(canvas, 0, Math.floor(y * ratio), canvas.width, part.height, 0, 0, canvas.width, part.height);
+      if (!first) pdf.addPage(); first = false;
+      pdf.addImage(part.toDataURL('image/jpeg', 0.92), 'JPEG', mm, mm, pw, (end - y) * pw / W);
+      y = end;
+    }
+    pdf.save(`موقف ${S.centre.name} - ${periodName(pack.period)}.pdf`);
+  } finally { wrap.remove(); }
 }
 async function centrePrintPage(pid) {
   theme(null);

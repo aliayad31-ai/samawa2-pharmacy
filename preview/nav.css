@@ -24,14 +24,15 @@ main{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
 .sentcard h3{font-size:17px;margin-bottom:4px}
 
 /* خيارات الطباعة */
-.bigopt{display:flex;align-items:center;gap:12px;text-align:start;padding:14px 16px}
+.btn.bigopt{display:flex;align-items:center;gap:12px;text-align:start;padding:14px 16px}
 .bigopt .ic{width:26px;height:26px;flex:0 0 auto}
 .bigopt span{display:flex;flex-direction:column;gap:2px}
 .bigopt small{font-weight:400;font-size:12.5px;opacity:.85}
 .ic{vertical-align:middle}
 
 /* ملف PDF (يُرسم خارج الشاشة) */
-.pdfdoc{position:absolute;top:0;left:0;width:1060px;background:#fff;color:#000;direction:rtl;font-family:'Cairo',sans-serif;padding:10px;z-index:-1}
+.pdfwrap{position:fixed;top:0;left:0;width:1060px;height:0;overflow:visible;opacity:0;pointer-events:none;z-index:-1}
+.pdfdoc{width:1060px;background:#fff;color:#000;direction:rtl;font-family:'Cairo',sans-serif;padding:10px}
 .pdfdoc h1{font-size:17px;margin:0 0 4px;text-align:center}
 .pdfdoc .pmeta{text-align:center;font-size:12px;margin-bottom:10px}
 .pdfdoc h2{font-size:14px;margin:14px 0 6px}
